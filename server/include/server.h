@@ -227,8 +227,7 @@ int login(int conn_fd, char msg_data[BUFF_SIZE])
 
   while (cli->conn_fd != conn_fd && cli != NULL)
     cli = cli->next;
-
-  sprintf(query, "SELECT * FROM account WHERE username = '%s'", username);
+  sprintf(query, "SELECT * FROM users WHERE username = '%s'", username);
   execute_query(query);
   res = mysql_use_result(conn);
   if ((row = mysql_fetch_row(res)) == NULL)
@@ -274,13 +273,13 @@ int signup(char username[], char password[])
   char query[100];
   int re;
 
-  sprintf(query, "SELECT * FROM account WHERE username = '%s'", username);
+  sprintf(query, "SELECT * FROM users WHERE username = '%s'", username);
   execute_query(query);
   res = mysql_use_result(conn);
   if ((row = mysql_fetch_row(res)) == NULL)
   {
     mysql_free_result(res);
-    sprintf(query, "INSERT INTO account(username, password, status) VALUES('%s', '%s', 1)", username, password);
+    sprintf(query, "INSERT INTO users(username, password, status) VALUES('%s', '%s', 1)", username, password);
     execute_query(query);
     res = mysql_use_result(conn);
     re = SIGNUP_SUCCESS;
