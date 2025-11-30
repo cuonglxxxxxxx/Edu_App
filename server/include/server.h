@@ -16,6 +16,8 @@
 #define BUFF_SIZE 1024
 #define TRUE 1
 #define FALSE 0
+#define ROOM_SIZE 20
+#define MAX_QUESTION 50
 
 enum msg_type
 {
@@ -51,7 +53,10 @@ enum msg_type
   FIFTY_FIFTY,
   CALL_PHONE,
   VOTE,
-  CHANGE_QUESTION
+  CHANGE_QUESTION,
+  NEW_ROOM,
+  NEW_ROOM_SUCCESS,
+  NEW_ROOM_FAILED
 };
 
 enum login_status
@@ -78,6 +83,35 @@ typedef struct _client
 } Client;
 Client *head_client = NULL;
 
+typedef struct _question
+{
+    int number_of_question;  // do người dùng nhập
+    char **question;
+    char **a;
+    char **b;
+    char **c;
+    char **d;
+    int *answer;
+    int *difficulty;
+} Question;
+
+typedef struct _room
+{
+  int room_id;
+  int client_fd[ROOM_SIZE];              // set default all = 0
+  int status;                    // 0: no player enter, 1: waiting, 2: playing, 3: end
+  int play_status[ROOM_SIZE];            // 0: playing, 1: out of room, 2: lose, 3: win, 4: draw
+  Question questions;
+  int seconds[ROOM_SIZE];                // set default all = 0
+  struct _room *next;
+  bool is_public;
+  int allowed_clients[ROOM_SIZE];
+  int allowed_count;
+  // int number_of_questions;
+} Room;
+Room *head_room = NULL;
+int current_id_room = 0;
+
 pthread_mutex_t mutex;
 
 MYSQL *conn;
@@ -85,16 +119,25 @@ MYSQL *conn;
 /*------------ Function Declare ----------------*/
 int connect_to_database();
 int execute_query(char *query);
+int is_number(const char *s);
+
 Client *new_client();
 void catch_ctrl_c_and_exit(int sig);
 void add_client(int conn_fd);
 void delete_client(int conn_fd);
 Client *find_client(int conn_fd);
-int is_number(const char *s);
-void *thread_start(void *client_fd);
+
+Question get_questions(int number_of_questions);
+
+Room *new_room(bool is_public, int total_time);
+Room *add_room(Room *new);
+void delete_room(int room_id);
+int add_client_to_room(int conn_fd, Room *room);
+
 int login(int conn_fd, char msg_data[BUFF_SIZE]);
 int signup(char username[BUFF_SIZE], char password[BUFF_SIZE]);
 
+void *thread_start(void *client_fd);
 /*---------------- Utilities -------------------*/
 int connect_to_database()
 {
@@ -199,6 +242,175 @@ Client *find_client(int conn_fd)
     tmp = tmp->next;
   }
   return NULL;
+}
+
+Question get_questions(int number_of_questions)
+{
+    MYSQL_RES *res;
+    MYSQL_ROW row;
+    Question q;
+    char query[128];
+
+    q.number_of_question = number_of_questions;
+
+    q.question   = malloc(number_of_questions * sizeof(char *));
+    q.a          = malloc(number_of_questions * sizeof(char *));
+    q.b          = malloc(number_of_questions * sizeof(char *));
+    q.c          = malloc(number_of_questions * sizeof(char *));
+    q.d          = malloc(number_of_questions * sizeof(char *));
+    q.answer     = malloc(number_of_questions * sizeof(char));
+    q.difficulty = malloc(number_of_questions * sizeof(int));
+
+    sprintf(query,
+        "SELECT * FROM questions ORDER BY RAND() LIMIT %d",
+        number_of_questions
+    );
+
+    execute_query(query);
+    res = mysql_store_result(conn); // dùng store_result an toàn hơn
+    if (!res) {
+        perror("mysql_store_result failed");
+        return q;
+    }
+
+    int i = 0;
+    while ((row = mysql_fetch_row(res)) != NULL && i < number_of_questions)
+    {
+        q.question[i] = strdup(row[1]);
+        q.a[i]        = strdup(row[2]);
+        q.b[i]        = strdup(row[3]);
+        q.c[i]        = strdup(row[4]);
+        q.d[i]        = strdup(row[5]);
+
+        q.answer[i] = row[6][0];
+
+        if (strcmp(row[7], "easy") == 0)
+            q.difficulty[i] = 0;
+        else if (strcmp(row[7], "medium") == 0)
+            q.difficulty[i] = 1;
+        else
+            q.difficulty[i] = 2;
+
+        i++;
+    }
+
+    mysql_free_result(res);
+    return q;
+}
+
+Room *new_room(bool is_public, int total_time)
+{
+  Room *new = (Room *)malloc(sizeof(Room));
+  // new->number_of_questions = number_of_questions;
+  new->room_id = ++current_id_room;
+  new->status = 0;
+  new->is_public = is_public;
+  new->next = NULL;
+  for (int i = 0; i < ROOM_SIZE; i++)
+  {
+      new->client_fd[i] = 0;
+      new->play_status[i] = -1;
+      new->seconds[i] = total_time;
+      new->allowed_clients[i] = 0;
+  }
+  return new;
+}
+
+Room *add_room(Room *new)
+{
+  if (head_room == NULL)
+    head_room = new; // if linked list is empty
+  else
+  {
+    Room *tmp = head_room; // assign head to p
+    while (tmp->next != NULL)
+      tmp = tmp->next; // traverse the list until the last node
+    tmp->next = new;   // Point the previous last node to the new node created.
+  }
+
+  return new;
+}
+
+void delete_room(int room_id)
+{
+  Room *tmp = head_room;
+  Room *prev = NULL;
+  while (tmp != NULL)
+  {
+    if (tmp->room_id == room_id)
+    {
+      if (prev == NULL)
+        head_room = tmp->next;
+      else
+        prev->next = tmp->next;
+      free(tmp);
+      return;
+    }
+    prev = tmp;
+    tmp = tmp->next;
+  }
+}
+
+int add_client_to_room(int conn_fd, Room *room)
+{
+  if (room->client_fd[0] == 0)
+  {
+    room->client_fd[0] = conn_fd;
+    room->status = 1;
+    return 0;
+  }
+  else if (room->client_fd[1] == 0)
+  {
+    room->client_fd[1] = conn_fd;
+    room->status = 2;
+    return 1;
+  }
+  return -1;
+}
+// message: "ispublic number_of_questions total_time"
+int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
+{
+  Message msg;
+  bool is_public = atoi(strtok(msg_data, " "));
+  int number_of_questions = atoi(strtok(NULL, " "));
+  int total_time = atoi(strtok(NULL, " "));
+
+  pthread_mutex_lock(&mutex);
+
+  Room *new = new_room(is_public, total_time);
+  Room *room = add_room(new);
+  int index = add_client_to_room(conn_fd, room);
+  room->questions = get_questions(number_of_questions);
+
+  if (index != -1)
+  {
+    Client *cli = find_client(conn_fd);
+    if (cli != NULL)
+      cli->room_id = room->room_id;
+  }
+
+  pthread_mutex_unlock(&mutex);
+
+  if (index != -1)
+  {
+      msg.type = NEW_ROOM_SUCCESS;
+      sprintf(msg.data_type, "int");
+      sprintf(msg.value, "%d", room->room_id);
+      msg.length = strlen(msg.value);
+
+      send(conn_fd, &msg, sizeof(msg), 0);
+
+      printf("[%d]: Created and joined room %d successfully\n", conn_fd, room->room_id);
+
+      return NEW_ROOM_SUCCESS;
+  }
+  else
+  {
+      msg.type = NEW_ROOM_FAILED;
+      send(conn_fd, &msg, sizeof(msg), 0);
+      printf("[%d]: Failed to create/join room\n", conn_fd);
+      return NEW_ROOM_FAILED;
+  }
 }
 
 int is_number(const char *s)
@@ -319,6 +531,22 @@ void *thread_start(void *client_fd)
       case CHANGE_PASSWORD:
         break;
       case PLAY_ALONE:
+        break;
+      case NEW_ROOM:
+        printf("[%d]: %s request to create new room\n", conn_fd, cli->login_account);
+        re = handle_new_room_request(conn_fd, msg.value);;
+        if(re == NEW_ROOM_SUCCESS)
+        {
+          msg.type = NEW_ROOM_SUCCESS;
+          printf("[%d]: Created new room successfully!\n", conn_fd);
+          send(conn_fd, &msg, sizeof(msg), 0);
+        }
+        else if(re == NEW_ROOM_FAILED)
+        {
+          msg.type = NEW_ROOM_FAILED;
+          printf("[%d]: Failed to create new room!\n", conn_fd);
+          send(conn_fd, &msg, sizeof(msg), 0);
+        }
         break;
       case PLAY_PVP:
         break;
