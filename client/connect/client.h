@@ -50,7 +50,9 @@ enum msg_type
   CALL_PHONE,
   VOTE,
   CHANGE_QUESTION,
-  NEW_ROOM
+  NEW_ROOM,
+  NEW_ROOM_SUCCESS,
+  NEW_ROOM_FAILED,
 };
 
 typedef struct _message

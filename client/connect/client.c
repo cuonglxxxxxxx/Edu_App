@@ -111,9 +111,18 @@ int change_password(char password[]){
 
   return msg.type;
 }
-int new_room(int number_of_questions){
+int new_room(int number_of_questions, int total_time){
   Message msg;
   msg.type = NEW_ROOM;
+  strcpy(msg.data_type, "bool int int");
+  strcpy(msg.value, "1 ");
+  char num_q_str[10];
+  sprintf(num_q_str, "%d ", number_of_questions);
+  strcat(msg.value, num_q_str);
+  char total_time_str[10];
+  sprintf(total_time_str, "%d", total_time);
+  strcat(msg.value, total_time_str);
+  msg.length = strlen(msg.value);
   if (send(sockfd, &msg, sizeof(Message), 0) < 0)
   {
     printf("Send failed");
@@ -176,6 +185,24 @@ int main(int argc, char *argv[]){
                             break;
                         case 3:
                             //TODO
+                            printf("Enter number of questions: ");
+                            int num_questions;
+                            scanf("%d", &num_questions);
+                            printf("Enter total time: ");
+                            int total_time;
+                            scanf("%d", &total_time);
+                            int new_room_result = new_room(num_questions, total_time);
+                            switch (new_room_result){
+                            case NEW_ROOM_SUCCESS:
+                                printf("New room created successfully!\n");
+                                break;
+                            case NEW_ROOM_FAILED:
+                                printf("Failed to create new room!\n");
+                                break;
+                            default:
+                                printf("Unknown response from server!\n");
+                                break;
+                            }
                             break;
                         default:
                             printf("Invalid choice\n");
