@@ -1,0 +1,20 @@
+C/C++: Ngôn ngữ dùng để xử lý phía BackEnd
+QML: Ngôn ngữ FrontEnd của Client
+
+
+Client:
+Sơ đồ tương tác tổng thể:                                                     
+                                                                                
+   1. Khởi động: main.cpp chạy, lấy IP/Port, khởi tạo engine QML và đăng ký     
+      BackEnd.                                                                  
+   2. Giao diện (QML): Tải main.qml. Giao diện có các nút và trường văn bản.    
+   3. Người dùng tương tác: Người dùng nhập username/password và nhấn nút       
+      "Login" trên giao diện QML.                                               
+   4. QML -> C++: Nút "Login" trong QML gọi hàm BackEnd::signIn().              
+   5. C++ Logic: BackEnd::signIn() gọi hàm login() từ Utils.c.                  
+   6. C++ -> Mạng: Utils.c gửi thông điệp đăng nhập đến server qua socket.      
+   7. Server xử lý và gửi lại kết quả.                                          
+   8. Mạng -> C++: Hàm login() trong Utils.c nhận kết quả và trả về cho         
+      BackEnd::signIn().                                                       ▄
+   9. C++ -> QML: Dựa trên kết quả, BackEnd::signIn() phát tín hiệu, ví dụ emit█
+      loginSuccess();.
