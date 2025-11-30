@@ -15,6 +15,11 @@ int main(int argc, char const *argv[])
   }
 
   connect_to_database();
+  if (pthread_mutex_init(&mutex, NULL) != 0)
+  {
+    perror("Mutex init failed");
+    exit(-1);
+  }
   signal(SIGINT, catch_ctrl_c_and_exit);
 
   struct sockaddr_in server; /* server's address information */
