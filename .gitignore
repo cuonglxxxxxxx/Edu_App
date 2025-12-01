@@ -1,0 +1,8 @@
+# Binaries
+server/server
+client/connect/client
+
+# Object files / build artifacts
+*.o
+*.out
+*.exe

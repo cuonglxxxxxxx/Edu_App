@@ -36,31 +36,22 @@ enum msg_type
   SAME_OLD_PASSWORD,
   CHANGE_PASSWORD_SUCCESS,
   PLAY_ALONE,
-  PLAY_PVP,
-  STOP_GAME,
+  STOP,
   QUESTION,
   CHOICE_ANSWER,
   CORRECT_ANSWER,
-  FOUND_PLAYER,
-  NOT_FOUND_PLAYER,
-  ENEMY_CURRENT_DATA,
-  WIN,
-  WIN_PVP,
+  WRONG_ANSWER,
+  END,
   LOSE,
-  LOSE_PVP,
   DRAW,
   OVER_TIME,
   LOGOUT,
-  FIFTY_FIFTY,
-  CALL_PHONE,
-  VOTE,
   CHANGE_QUESTION,
   NEW_ROOM,
   NEW_ROOM_SUCCESS,
   NEW_ROOM_FAILED,
   LIST_ROOM,
   ROOM_STATUS,
-  START_TEST,
 };
 
 enum login_status
@@ -95,7 +86,7 @@ typedef struct _question
     char **b;
     char **c;
     char **d;
-    int *answer;
+    char *answer;
     int *difficulty;
 } Question;
 
@@ -142,7 +133,10 @@ Room *room_status(int room_id);
 int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE]);
 int handle_list_room_request(int conn_fd);
 int handle_room_status_request(int conn_fd, char msg_data[BUFF_SIZE]);
+
 int handle_start_test_request(int conn_fd, char msg_data[BUFF_SIZE]);
+int handle_do_test(Message msg, int conn_fd, Question *question, int id, int *point, int total_questions);
+
 
 int login(int conn_fd, char msg_data[BUFF_SIZE]);
 int signup(char username[BUFF_SIZE], char password[BUFF_SIZE]);
@@ -393,6 +387,7 @@ int add_client_to_room(int conn_fd, Room *room)
 // message: "ispublic number_of_questions total_time"
 int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
 {
+  printf("[LOG]:Start handle_new_room_request()\n");
   Message msg;
   bool is_public = atoi(strtok(msg_data, " "));
   int number_of_questions = atoi(strtok(NULL, " "));
@@ -434,6 +429,7 @@ int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
       printf("[%d]: Failed to create/join room\n", conn_fd);
       return NEW_ROOM_FAILED;
   }
+  printf("[LOG]:End handle_new_room_request()\n");
 }
 
 int handle_list_room_request(int conn_fd)
@@ -562,119 +558,114 @@ int handle_room_status_request(int conn_fd, char msg_data[BUFF_SIZE]){
   printf("[%d]: Room status requested\n", conn_fd);
   return ROOM_STATUS;
 }
-
-
+  
 int handle_start_test_request(int conn_fd, char msg_data[BUFF_SIZE]){
-  int level = 0;
-  int re = 0;
-  int target_room_id = atoi(msg_data);
+  Message msg;
+  char str[100];
+  int room_id = atoi(msg_data);
+  int point = 0;
 
   pthread_mutex_lock(&mutex);
-  Room *room = room_status(target_room_id);
+  Room *room = room_status(room_id);
   pthread_mutex_unlock(&mutex);
 
-  if (room == NULL)
-  {
-    Message err;
-    memset(&err, 0, sizeof(Message));
-    err.type = ROOM_STATUS;
-    strcpy(err.data_type, "string");
-    strcpy(err.value, "ROOM_NOT_FOUND");
-    err.length = strlen(err.value);
-    send(conn_fd, &err, sizeof(Message), 0);
-    return -1;
-  }
-
   Question questions = room->questions;
-  Message msg;
+  int number_of_questions = questions.number_of_question;
+  int re;
+  int ques_id = 0 ;
 
-  while (level < questions.number_of_question)
-  {
-  send_question:
-    memset(&msg, 0, sizeof(Message));
+  while(ques_id<number_of_questions){
+
+initQuestion:
     msg.type = QUESTION;
-    strcpy(msg.data_type, "string");
+    sprintf(str, "%d", ques_id + 1);
+    strcpy(msg.value, str);
+    strcat(msg.value, "|");
+    strcat(msg.value, questions.question[ques_id]);
+    strcat(msg.value, "|");
+    strcat(msg.value, questions.a[ques_id]);
+    strcat(msg.value, "|");
+    strcat(msg.value, questions.b[ques_id]);
+    strcat(msg.value, "|");
+    strcat(msg.value, questions.c[ques_id]);
+    strcat(msg.value, "|");
+    strcat(msg.value, questions.d[ques_id]);
+    send(conn_fd, &msg, sizeof(msg), 0);
+    ques_id++;
 
-    // format: index|question|a|b|c|d
-    snprintf(
-        msg.value,
-        BUFF_SIZE,
-        "%d|%s|%s|%s|%s|%s",
-        level + 1,
-        questions.question[level],
-        questions.a[level],
-        questions.b[level],
-        questions.c[level],
-        questions.d[level]);
-    msg.length = strlen(msg.value);
-
-    if (send(conn_fd, &msg, sizeof(Message), 0) < 0)
-    {
-      printf("Send failed\n");
-      return -1;
-    }
-
-    // chờ câu trả lời/điều khiển
-    if (recv(conn_fd, &msg, sizeof(Message), 0) <= 0)
-    {
-      printf("Receive failed or connection closed\n");
-      return -1;
-    }
-
+recvLabel:
+    recv(conn_fd, &msg, sizeof(msg), 0);
     switch (msg.type)
     {
-    case STOP_GAME:
     case OVER_TIME:
+      msg.type = END;
+      sprintf(str, "SCORE:%d/%d", point, number_of_questions);
+      strcpy(msg.value, str);
+      send(conn_fd, &msg, sizeof(msg), 0);
+      return 0;
+    case STOP:
+      msg.type = END;
+      sprintf(str, "SCORE:%d/%d", point, number_of_questions);
+      strcpy(msg.value, str);
+      send(conn_fd, &msg, sizeof(msg), 0);
+      return 0;
+    case CHOICE_ANSWER:
+      re = handle_do_test(msg, conn_fd, &questions, ques_id, &point, number_of_questions);
+      if(re == 0) continue;
       return 0;
     case CHANGE_QUESTION:
-      // gửi câu mới cùng level
-      goto send_question;
-    case FIFTY_FIFTY:
-    case CALL_PHONE:
-    case VOTE:
-      // ở demo này không xử lý trợ giúp, chỉ gửi lại câu hỏi
-      goto send_question;
-    case CHOICE_ANSWER:
-      {
-        char answer = toupper(msg.value[0]);
-        char correct = toupper(questions.answer[level]);
-
-        memset(&msg, 0, sizeof(Message));
-
-        if (answer == correct)
-        {
-          msg.type = CORRECT_ANSWER;
-          strcpy(msg.data_type, "string");
-          strcpy(msg.value, "CORRECT");
-          msg.length = strlen(msg.value);
-          send(conn_fd, &msg, sizeof(Message), 0);
-        }
-        else
-        {
-          msg.type = LOSE;
-          strcpy(msg.data_type, "string");
-          strcpy(msg.value, "WRONG");
-          msg.length = strlen(msg.value);
-          send(conn_fd, &msg, sizeof(Message), 0);
-        }
-
-        level++;
-        if (level == questions.number_of_question)
-        {
-          msg.type = WIN;
-          strcpy(msg.data_type, "string");
-          sprintf(msg.value, "SCORE:%d/%d", level, questions.number_of_question);
-          msg.length = strlen(msg.value);
-          send(conn_fd, &msg, sizeof(Message), 0);
-          return WIN;
-        }
-      }
-      break;
-    default:
+      /* code */
       break;
     }
   }
+  /* hết vòng lặp mà chưa gửi END (ví dụ dừng giữa chừng) thì gửi điểm hiện tại */
+  msg.type = END;
+  sprintf(str,"SCORE:%d/%d",point, number_of_questions);
+  strcpy(msg.value,str);
+  send(conn_fd, &msg, sizeof(msg), 0);
+  return 1;
+}
 
+int handle_do_test(Message msg, int conn_fd, Question *question, int id, int *point, int total_questions){
+  char str[100];
+  char answer;
+
+  switch (msg.type)
+  {
+  case OVER_TIME:
+    /* code */
+    break;
+  case STOP:
+    /* code */
+    break;
+  case CHOICE_ANSWER:
+    /* code */
+    {
+      answer = toupper(msg.value[0]);
+      char correct = toupper(question->answer[id -1]);
+      if (isdigit((unsigned char)correct))
+        correct = 'A' + (correct - '1'); // nếu DB lưu 1-4 thì chuyển sang A-D
+      printf("[%d]: User answer %c, correct %c\n", conn_fd, answer, correct);
+      if(answer == correct){
+        (*point)++;
+      }
+      if(id == total_questions){
+        msg.type = END;
+        sprintf(str,"SCORE:%d/%d",*point, total_questions);
+        strcpy(msg.value,str);
+        send(conn_fd, &msg, sizeof(msg), 0);
+        printf("[%d]:Finish test\n", conn_fd);
+      }else{
+        return 0;
+      }
+    }
+    break;
+  case CHANGE_QUESTION:
+    /* code */
+    break;
+  default:
+    break;
+  }
   return 1;
 }
 
@@ -771,14 +762,14 @@ int signup(char username[], char password[])
 void *thread_start(void *client_fd)
 {
   pthread_detach(pthread_self());
-
+  
   int recvBytes, sendBytes, re;
   Message msg;
   int conn_fd = *((int *)client_fd);
   Client *cli = head_client;
-
+  
   while (cli->conn_fd != conn_fd && cli != NULL)
-    cli = cli->next;
+  cli = cli->next;
 
   while ((recvBytes = recv(conn_fd, &msg, sizeof(msg), 0)) > 0)
   {
@@ -823,11 +814,14 @@ void *thread_start(void *client_fd)
         printf("[%d]: %s request room status\n", conn_fd, cli->login_account);
         handle_room_status_request(conn_fd, msg.value);
         break;
-      case PLAY_PVP:
-        break;
-      case START_TEST:
-        break;  
       case LOGOUT:
+        cli->login_status = UN_AUTH;
+        cli->room_id = 0;
+        printf("[%d]: %s logged out\n", conn_fd, cli->login_account);
+        msg.type = LOGOUT;
+        strcpy(msg.data_type, "none");
+        msg.length = 0;
+        send(conn_fd, &msg, sizeof(Message), 0);
         break;
       }
       break;
