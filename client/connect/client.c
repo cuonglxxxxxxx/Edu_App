@@ -53,9 +53,21 @@ int login(char username[], char password[])
     printf("Send failed");
   }
 
-  if (recv(sockfd, &msg, sizeof(Message), 0) < 0)
+  /* Nhận tới khi có phản hồi đăng nhập hợp lệ */
+  while (1)
   {
-    printf("Receive failed");
+    if (recv(sockfd, &msg, sizeof(Message), 0) < 0)
+    {
+      printf("Receive failed");
+      break;
+    }
+    if (msg.type == LOGIN_SUCCESS || msg.type == LOGGED_IN ||
+        msg.type == ACCOUNT_BLOCKED || msg.type == ACCOUNT_NOT_EXIST ||
+        msg.type == WRONG_PASSWORD)
+    {
+      break;
+    }
+    /* bỏ qua gói lạc nếu có */
   }
 
   return msg.type;
@@ -155,20 +167,14 @@ int list_room(){
     return -1;
   }
 
-  /* Trong trường hợp server gửi kèm ROOM_STATUS từ lần trước, bỏ qua và nhận tiếp */
-  if (msg.type == ROOM_STATUS)
+  /* Bỏ qua các gói thừa cho đến khi nhận được LIST_ROOM */
+  while (msg.type != LIST_ROOM)
   {
     if (recv(sockfd, &msg, sizeof(Message), 0) < 0)
     {
       printf("Receive failed\n");
       return -1;
     }
-  }
-
-  if (msg.type != LIST_ROOM)
-  {
-    printf("Unexpected response from server (type %d)\n", msg.type);
-    return msg.type;
   }
 
   int total_rooms = atoi(msg.value);
@@ -204,17 +210,15 @@ int room_status(int room_id){
     return -1;
   }
 
-  if (recv(sockfd, &msg, sizeof(Message), 0) < 0)
+  /* Nhận cho đến khi gặp ROOM_STATUS */
+  do
   {
-    printf("Receive failed\n");
-    return -1;
-  }
-
-  if (msg.type != ROOM_STATUS)
-  {
-    printf("Unexpected response from server (type %d)\n", msg.type);
-    return msg.type;
-  }
+    if (recv(sockfd, &msg, sizeof(Message), 0) < 0)
+    {
+      printf("Receive failed\n");
+      return -1;
+    }
+  } while (msg.type != ROOM_STATUS);
 
   if (strncmp(msg.value, "LEFT_ROOM", 9) == 0)
   {
@@ -244,6 +248,111 @@ int room_status(int room_id){
     else
     {
       printf("Khong the doc thong tin phong: %s\n", msg.value);
+    }
+  }
+
+  return msg.type;
+}
+
+int start_test(int room_id){
+  Message msg;
+  memset(&msg, 0, sizeof(Message));
+  msg.type = PLAY_ALONE;
+  strcpy(msg.data_type, "int");
+  sprintf(msg.value, "%d", room_id);
+  msg.length = strlen(msg.value);
+
+  if (send(sockfd, &msg, sizeof(Message), 0) < 0)
+  {
+    printf("Send failed\n");
+    return -1;
+  }
+
+  while (1)
+  {
+    if (recv(sockfd, &msg, sizeof(Message), 0) <= 0)
+    {
+      printf("Receive failed or connection closed\n");
+      return -1;
+    }
+
+    if (msg.type == ROOM_STATUS)
+    {
+      if (strncmp(msg.value, "ROOM_NOT_FOUND", 14) == 0)
+        printf("Khong tim thay phong.\n");
+      else
+        printf("Thong diep ROOM_STATUS: %s\n", msg.value);
+      continue; // bỏ qua gói lạc
+    }
+
+    if (msg.type == QUESTION)
+    {
+      // format: index|question|a|b|c|d
+      char buffer[BUFF_SIZE];
+      strcpy(buffer, msg.value);
+      char *token = strtok(buffer, "|");
+      int index = token ? atoi(token) : 0;
+      char *question = strtok(NULL, "|");
+      char *ans_a = strtok(NULL, "|");
+      char *ans_b = strtok(NULL, "|");
+      char *ans_c = strtok(NULL, "|");
+      char *ans_d = strtok(NULL, "|");
+
+      printf("\nCau %d: %s\n", index, question ? question : "");
+      if (ans_a) printf("A. %s\n", ans_a);
+      if (ans_b) printf("B. %s\n", ans_b);
+      if (ans_c) printf("C. %s\n", ans_c);
+      if (ans_d) printf("D. %s\n", ans_d);
+
+      char answer_input[10];
+      printf("Nhap dap an (A/B/C/D, Q de dung): ");
+      scanf("%s", answer_input);
+
+      Message ans_msg;
+      memset(&ans_msg, 0, sizeof(Message));
+
+      if (toupper(answer_input[0]) == 'Q')
+      {
+        ans_msg.type = STOP_GAME;
+      }
+      else
+      {
+        ans_msg.type = CHOICE_ANSWER;
+        ans_msg.value[0] = toupper(answer_input[0]);
+        ans_msg.value[1] = '\0';
+        strcpy(ans_msg.data_type, "char");
+        ans_msg.length = 1;
+      }
+
+      if (send(sockfd, &ans_msg, sizeof(Message), 0) < 0)
+      {
+        printf("Send answer failed\n");
+        return -1;
+      }
+    }
+    else if (msg.type == CORRECT_ANSWER)
+    {
+      printf("Chinh xac! Di tiep cau sau.\n");
+    }
+    else if (msg.type == WIN)
+    {
+      printf("Chuc mung! Ban da hoan thanh bai test.\n");
+      break;
+    }
+    else if (msg.type == LOSE)
+    {
+      printf("Tra loi sai. Ket thuc bai test.\n");
+      break;
+    }
+    else if (msg.type == STOP_GAME || msg.type == OVER_TIME)
+    {
+      printf("Ket thuc bai test.\n");
+      break;
+    }
+    else
+    {
+      printf("Nhan thong diep khong ho tro (type %d)\n", msg.type);
+      break;
     }
   }
 
@@ -319,7 +428,7 @@ int main(int argc, char *argv[]){
                                 printf("Unknown response from server!\n");
                                 break;
                             }
-                            break;
+                          break;
                         case 4:
                             //TODO
                             printf("Listing rooms...\n");
@@ -329,6 +438,18 @@ int main(int argc, char *argv[]){
                             scanf("%d", &room_id);
                             if(room_id != 0){
                                 room_status(room_id);
+                                printf("[1] Start test\n");
+                                printf("[2] Back\n");
+                                scanf("%d", &choice2);
+                                switch (choice2)
+                                {
+                                case 1:
+                                  printf("Starting test...\n");
+                                  start_test(room_id);
+                                  break;
+                                case 2:
+                                  break;
+                                }
                             }
                             break;
                         default:
