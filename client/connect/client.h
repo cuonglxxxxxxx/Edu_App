@@ -53,6 +53,9 @@ enum msg_type
   NEW_ROOM,
   NEW_ROOM_SUCCESS,
   NEW_ROOM_FAILED,
+  LIST_ROOM,
+  ROOM_STATUS,
+  START_TEST,
 };
 
 typedef struct _message
