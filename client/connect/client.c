@@ -124,6 +124,7 @@ int change_password(char password[]){
   return msg.type;
 }
 int new_room(int number_of_questions, int total_time){
+  printf("[LOG]:Start new_room()\n");
   Message msg;
   msg.type = NEW_ROOM;
   strcpy(msg.data_type, "bool int int");
@@ -139,12 +140,14 @@ int new_room(int number_of_questions, int total_time){
   {
     printf("Send failed");
   }
-
+  
+  printf("[LOG]\n"); 
   if (recv(sockfd, &msg, sizeof(Message), 0) < 0)
   {
     printf("Receive failed");
   }
-
+  
+  printf("[LOG]:End new_room()\n");
   return msg.type;
 }
 
@@ -270,92 +273,58 @@ int start_test(int room_id){
 
   while (1)
   {
-    if (recv(sockfd, &msg, sizeof(Message), 0) <= 0)
+    if (recv(sockfd, &msg, sizeof(msg), 0) <= 0)
     {
       printf("Receive failed or connection closed\n");
       return -1;
     }
 
-    if (msg.type == ROOM_STATUS)
-    {
-      if (strncmp(msg.value, "ROOM_NOT_FOUND", 14) == 0)
-        printf("Khong tim thay phong.\n");
-      else
-        printf("Thong diep ROOM_STATUS: %s\n", msg.value);
-      continue; // bỏ qua gói lạc
-    }
-
     if (msg.type == QUESTION)
     {
-      // format: index|question|a|b|c|d
       char buffer[BUFF_SIZE];
       strcpy(buffer, msg.value);
-      char *token = strtok(buffer, "|");
-      int index = token ? atoi(token) : 0;
-      char *question = strtok(NULL, "|");
-      char *ans_a = strtok(NULL, "|");
-      char *ans_b = strtok(NULL, "|");
-      char *ans_c = strtok(NULL, "|");
-      char *ans_d = strtok(NULL, "|");
 
-      printf("\nCau %d: %s\n", index, question ? question : "");
-      if (ans_a) printf("A. %s\n", ans_a);
-      if (ans_b) printf("B. %s\n", ans_b);
-      if (ans_c) printf("C. %s\n", ans_c);
-      if (ans_d) printf("D. %s\n", ans_d);
+      char *idx = strtok(buffer, "|");
+      char *q = strtok(NULL, "|");
+      char *a = strtok(NULL, "|");
+      char *b = strtok(NULL, "|");
+      char *c = strtok(NULL, "|");
+      char *d = strtok(NULL, "|");
 
-      char answer_input[10];
-      printf("Nhap dap an (A/B/C/D, Q de dung): ");
-      scanf("%s", answer_input);
+      printf("\nCau %s: %s\n", idx ? idx : "?", q ? q : "");
+      if (a) printf("A. %s\n", a);
+      if (b) printf("B. %s\n", b);
+      if (c) printf("C. %s\n", c);
+      if (d) printf("D. %s\n", d);
 
-      Message ans_msg;
-      memset(&ans_msg, 0, sizeof(Message));
+      char answer[10];
+      printf("Enter answer (A/B/C/D, Q to quit): ");
+      scanf("%s", answer);
 
-      if (toupper(answer_input[0]) == 'Q')
+      Message ans;
+      memset(&ans, 0, sizeof(Message));
+      if (toupper(answer[0]) == 'Q')
       {
-        ans_msg.type = STOP_GAME;
+        ans.type = STOP;
       }
       else
       {
-        ans_msg.type = CHOICE_ANSWER;
-        ans_msg.value[0] = toupper(answer_input[0]);
-        ans_msg.value[1] = '\0';
-        strcpy(ans_msg.data_type, "char");
-        ans_msg.length = 1;
+        ans.type = CHOICE_ANSWER;
+        ans.value[0] = toupper(answer[0]);
+        ans.value[1] = '\0';
+        strcpy(ans.data_type, "char");
+        ans.length = 1;
       }
+      send(sockfd, &ans, sizeof(ans), 0);
+      continue;
+    }
 
-      if (send(sockfd, &ans_msg, sizeof(Message), 0) < 0)
-      {
-        printf("Send answer failed\n");
-        return -1;
-      }
-    }
-    else if (msg.type == CORRECT_ANSWER)
+    if (msg.type == END)
     {
-      printf("Chinh xac! Di tiep cau sau.\n");
-    }
-    else if (msg.type == WIN)
-    {
-      printf("Chuc mung! Ban da hoan thanh bai test.\n");
-      break;
-    }
-    else if (msg.type == LOSE)
-    {
-      printf("Tra loi sai. Ket thuc bai test.\n");
-      break;
-    }
-    else if (msg.type == STOP_GAME || msg.type == OVER_TIME)
-    {
-      printf("Ket thuc bai test.\n");
-      break;
-    }
-    else
-    {
-      printf("Nhan thong diep khong ho tro (type %d)\n", msg.type);
+      printf("\nTest ended. %s\n", msg.value);
       break;
     }
   }
-
   return msg.type;
 }
 
@@ -370,7 +339,7 @@ int main(int argc, char *argv[]){
         return 0;
     }
     int is_logged_in = 0;
-    
+    Message msg;
     // Further client operations can be added here
     while (1){
         printf("Menu and operations would go here...\n");
