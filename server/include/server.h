@@ -7,6 +7,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <unistd.h>
+#include <stdbool.h>
 #include <pthread.h>
 #include <errno.h>
 #include <time.h>
@@ -56,7 +57,9 @@ enum msg_type
   CHANGE_QUESTION,
   NEW_ROOM,
   NEW_ROOM_SUCCESS,
-  NEW_ROOM_FAILED
+  NEW_ROOM_FAILED,
+  LIST_ROOM,
+  ROOM_STATUS,
 };
 
 enum login_status
@@ -100,6 +103,7 @@ typedef struct _room
   int room_id;
   int client_fd[ROOM_SIZE];              // set default all = 0
   int status;                    // 0: no player enter, 1: waiting, 2: playing, 3: end
+  int total_time;
   int play_status[ROOM_SIZE];            // 0: playing, 1: out of room, 2: lose, 3: win, 4: draw
   Question questions;
   int seconds[ROOM_SIZE];                // set default all = 0
@@ -133,6 +137,10 @@ Room *new_room(bool is_public, int total_time);
 Room *add_room(Room *new);
 void delete_room(int room_id);
 int add_client_to_room(int conn_fd, Room *room);
+Room *room_status(int room_id);
+int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE]);
+int handle_list_room_request(int conn_fd);
+int handle_room_status_request(int conn_fd, char msg_data[BUFF_SIZE]);
 
 int login(int conn_fd, char msg_data[BUFF_SIZE]);
 int signup(char username[BUFF_SIZE], char password[BUFF_SIZE]);
@@ -305,6 +313,7 @@ Room *new_room(bool is_public, int total_time)
   new->room_id = ++current_id_room;
   new->status = 0;
   new->is_public = is_public;
+  new->total_time = total_time;
   new->next = NULL;
   for (int i = 0; i < ROOM_SIZE; i++)
   {
@@ -349,6 +358,18 @@ void delete_room(int room_id)
     prev = tmp;
     tmp = tmp->next;
   }
+}
+
+Room *room_status(int room_id)
+{
+  Room *tmp = head_room;
+  while (tmp != NULL)
+  {
+    if (tmp->room_id == room_id)
+      return tmp;
+    tmp = tmp->next;
+  }
+  return NULL;
 }
 
 int add_client_to_room(int conn_fd, Room *room)
@@ -412,6 +433,134 @@ int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
       return NEW_ROOM_FAILED;
   }
 }
+
+int handle_list_room_request(int conn_fd)
+{
+  Message msg;
+  int total_rooms = 0;
+  int offset = 0;
+
+  pthread_mutex_lock(&mutex);
+
+  Room *tmp = head_room;
+  memset(msg.value, 0, sizeof(msg.value));
+
+  /* Đếm tổng số phòng */
+  while (tmp != NULL)
+  {
+    total_rooms++;
+    tmp = tmp->next;
+  }
+
+  /* Ghi tổng số phòng ở đầu buffer */
+  offset = snprintf(msg.value, BUFF_SIZE, "%d\n", total_rooms);
+  if (offset < 0 || offset >= BUFF_SIZE)
+    offset = BUFF_SIZE - 1;
+
+  /* Ghi thông tin từng phòng nếu còn chỗ */
+  tmp = head_room;
+  while (tmp != NULL && offset < BUFF_SIZE - 1)
+  {
+    int players = 0;
+    for (int i = 0; i < ROOM_SIZE; i++)
+    {
+      if (tmp->client_fd[i] != 0)
+        players++;
+    }
+
+    int written = snprintf(
+        msg.value + offset,
+        BUFF_SIZE - offset,
+        "id:%d status:%d public:%d players:%d\n",
+        tmp->room_id,
+        tmp->status,
+        tmp->is_public ? 1 : 0,
+        players);
+
+    if (written < 0 || written >= BUFF_SIZE - offset)
+      break;
+
+    offset += written;
+    tmp = tmp->next;
+  }
+
+  pthread_mutex_unlock(&mutex);
+
+  msg.type = LIST_ROOM;
+  sprintf(msg.data_type, "string");
+  msg.length = strlen(msg.value);
+
+  if (send(conn_fd, &msg, sizeof(Message), 0) < 0)
+  {
+    printf("Send failed");
+  }
+
+  printf("[%d]: Listed rooms\n", conn_fd);
+  return LIST_ROOM;
+}
+
+int handle_room_status_request(int conn_fd, char msg_data[BUFF_SIZE]){
+  Message msg;
+  memset(&msg, 0, sizeof(Message));
+  msg.type = ROOM_STATUS;
+  sprintf(msg.data_type, "string");
+
+  pthread_mutex_lock(&mutex);
+
+  Client *cli = find_client(conn_fd);
+  if (cli == NULL)
+  {
+    strcpy(msg.value, "CLIENT_NOT_FOUND");
+  }
+  else
+  {
+    int requested_room = atoi(msg_data);
+    if (requested_room == 0)
+    {
+      cli->room_id = 0;
+      strcpy(msg.value, "LEFT_ROOM");
+    }
+    else
+    {
+      int target_room_id = requested_room > 0 ? requested_room : cli->room_id;
+
+      if (target_room_id == 0)
+      {
+        strcpy(msg.value, "NOT_IN_ROOM");
+      }
+      else
+      {
+        Room *room = room_status(target_room_id);
+        if (room == NULL)
+        {
+          strcpy(msg.value, "ROOM_NOT_FOUND");
+        }
+        else
+        {
+          snprintf(
+              msg.value,
+              BUFF_SIZE,
+              "total_time:%d questions:%d",
+              room->total_time,
+              room->questions.number_of_question);
+        }
+      }
+    }
+  }
+
+  pthread_mutex_unlock(&mutex);
+
+  msg.length = strlen(msg.value);
+
+  if (send(conn_fd, &msg, sizeof(Message), 0) < 0)
+  {
+    printf("Send failed");
+  }
+
+  printf("[%d]: Room status requested\n", conn_fd);
+  return ROOM_STATUS;
+}
+
 
 int is_number(const char *s)
 {
@@ -547,6 +696,14 @@ void *thread_start(void *client_fd)
           printf("[%d]: Failed to create new room!\n", conn_fd);
           send(conn_fd, &msg, sizeof(msg), 0);
         }
+        break;
+      case LIST_ROOM:
+        printf("[%d]: %s request to list rooms\n", conn_fd, cli->login_account);
+        handle_list_room_request(conn_fd);
+        break;
+      case ROOM_STATUS:
+        printf("[%d]: %s request room status\n", conn_fd, cli->login_account);
+        handle_room_status_request(conn_fd, msg.value);
         break;
       case PLAY_PVP:
         break;
