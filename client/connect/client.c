@@ -135,6 +135,121 @@ int new_room(int number_of_questions, int total_time){
 
   return msg.type;
 }
+
+int list_room(){
+  Message msg;
+  memset(&msg, 0, sizeof(Message));
+  msg.type = LIST_ROOM;
+  strcpy(msg.data_type, "none");
+  msg.length = 0;
+
+  if (send(sockfd, &msg, sizeof(Message), 0) < 0)
+  {
+    printf("Send failed\n");
+    return -1;
+  }
+
+  if (recv(sockfd, &msg, sizeof(Message), 0) < 0)
+  {
+    printf("Receive failed\n");
+    return -1;
+  }
+
+  /* Trong trường hợp server gửi kèm ROOM_STATUS từ lần trước, bỏ qua và nhận tiếp */
+  if (msg.type == ROOM_STATUS)
+  {
+    if (recv(sockfd, &msg, sizeof(Message), 0) < 0)
+    {
+      printf("Receive failed\n");
+      return -1;
+    }
+  }
+
+  if (msg.type != LIST_ROOM)
+  {
+    printf("Unexpected response from server (type %d)\n", msg.type);
+    return msg.type;
+  }
+
+  int total_rooms = atoi(msg.value);
+  char *details = strchr(msg.value, '\n');
+
+  printf("Total rooms: %d\n", total_rooms);
+  if (total_rooms == 0)
+  {
+    printf("Dont have any room.\n");
+  }
+  else if (details != NULL && *(details + 1) != '\0')
+  {
+    printf("List of rooms:\n%s\n", details + 1);
+  }
+  else
+  {
+    printf("bad response.\n");
+  }
+  return msg.type;
+}
+
+int room_status(int room_id){
+  Message msg;
+  memset(&msg, 0, sizeof(Message));
+  msg.type = ROOM_STATUS;
+  strcpy(msg.data_type, "int");
+  sprintf(msg.value, "%d", room_id);
+  msg.length = strlen(msg.value);
+
+  if (send(sockfd, &msg, sizeof(Message), 0) < 0)
+  {
+    printf("Send failed\n");
+    return -1;
+  }
+
+  if (recv(sockfd, &msg, sizeof(Message), 0) < 0)
+  {
+    printf("Receive failed\n");
+    return -1;
+  }
+
+  if (msg.type != ROOM_STATUS)
+  {
+    printf("Unexpected response from server (type %d)\n", msg.type);
+    return msg.type;
+  }
+
+  if (strncmp(msg.value, "LEFT_ROOM", 9) == 0)
+  {
+    printf("Da thoat khoi phong.\n");
+  }
+  else if (strncmp(msg.value, "NOT_IN_ROOM", 11) == 0)
+  {
+    printf("Ban khong o trong phong nao.\n");
+  }
+  else if (strncmp(msg.value, "ROOM_NOT_FOUND", 14) == 0)
+  {
+    printf("Khong tim thay phong.\n");
+  }
+  else if (strncmp(msg.value, "CLIENT_NOT_FOUND", 16) == 0)
+  {
+    printf("Khong tim thay thong tin client.\n");
+  }
+  else
+  {
+    int total_time = 0;
+    int number_of_questions = 0;
+    if (sscanf(msg.value, "total_time:%d questions:%d", &total_time, &number_of_questions) == 2)
+    {
+      printf("Tong thoi gian: %d\n", total_time);
+      printf("So cau hoi: %d\n", number_of_questions);
+    }
+    else
+    {
+      printf("Khong the doc thong tin phong: %s\n", msg.value);
+    }
+  }
+
+  return msg.type;
+}
+
 int main(int argc, char *argv[]){
     if(argc != 3){
         printf("Usage: ./client SERVER_IP SERVER_PORT\n");
@@ -173,6 +288,7 @@ int main(int argc, char *argv[]){
                         printf("[1] My room\n");
                         printf("[2] Logout\n");
                         printf("[3] New room\n");
+                        printf("[4] List rooms\n");
                         scanf("%d", &choice1);
                         switch (choice1)
                         {
@@ -202,6 +318,17 @@ int main(int argc, char *argv[]){
                             default:
                                 printf("Unknown response from server!\n");
                                 break;
+                            }
+                            break;
+                        case 4:
+                            //TODO
+                            printf("Listing rooms...\n");
+                            list_room();
+                            printf("Enter id of room to see details or 0 to cancel: ");
+                            int room_id;
+                            scanf("%d", &room_id);
+                            if(room_id != 0){
+                                room_status(room_id);
                             }
                             break;
                         default:
