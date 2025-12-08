@@ -645,7 +645,7 @@ int handle_do_test(Message msg, int conn_fd, Question *question, int id, int *po
     /* code */
     {
       answer = toupper(msg.value[0]);
-      char correct = toupper(question->answer[id -1]);
+      char correct = toupper(question->answer[id]);
       if (isdigit((unsigned char)correct))
         correct = 'A' + (correct - '1'); // nếu DB lưu 1-4 thì chuyển sang A-D
       printf("[%d]: User answer %c, correct %c\n", conn_fd, answer, correct);
