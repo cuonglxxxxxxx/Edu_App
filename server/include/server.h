@@ -36,11 +36,9 @@ enum msg_type
   SAME_OLD_PASSWORD,
   CHANGE_PASSWORD_SUCCESS,
   PLAY_ALONE,
-  STOP,
+  STOP_TEST,
   QUESTION,
   CHOICE_ANSWER,
-  CORRECT_ANSWER,
-  WRONG_ANSWER,
   END,
   LOSE,
   DRAW,
@@ -52,6 +50,7 @@ enum msg_type
   NEW_ROOM_FAILED,
   LIST_ROOM,
   ROOM_STATUS,
+  CHOICE_QUESTION,
 };
 
 enum login_status
@@ -574,8 +573,8 @@ int handle_start_test_request(int conn_fd, char msg_data[BUFF_SIZE]){
   int re;
   int ques_id = 0 ;
 
-  while(ques_id<number_of_questions){
-
+  while (1)
+  {
 initQuestion:
     msg.type = QUESTION;
     sprintf(str, "%d", ques_id + 1);
@@ -591,38 +590,38 @@ initQuestion:
     strcat(msg.value, "|");
     strcat(msg.value, questions.d[ques_id]);
     send(conn_fd, &msg, sizeof(msg), 0);
-    ques_id++;
 
 recvLabel:
     recv(conn_fd, &msg, sizeof(msg), 0);
+
     switch (msg.type)
     {
     case OVER_TIME:
-      msg.type = END;
-      sprintf(str, "SCORE:%d/%d", point, number_of_questions);
-      strcpy(msg.value, str);
-      send(conn_fd, &msg, sizeof(msg), 0);
-      return 0;
-    case STOP:
-      msg.type = END;
-      sprintf(str, "SCORE:%d/%d", point, number_of_questions);
-      strcpy(msg.value, str);
-      send(conn_fd, &msg, sizeof(msg), 0);
-      return 0;
     case CHOICE_ANSWER:
       re = handle_do_test(msg, conn_fd, &questions, ques_id, &point, number_of_questions);
       if(re == 0) continue;
       return 0;
     case CHANGE_QUESTION:
-      /* code */
+      handle_do_test(msg, conn_fd, &questions, ques_id, &point, number_of_questions);
+      ques_id--;
+      goto initQuestion;
+    case CHOICE_QUESTION:
+      {
+        int chosen_question = atoi(msg.value);
+        if(chosen_question < 1 || chosen_question > number_of_questions){
+          goto recvLabel;
+        }else{
+          ques_id = chosen_question - 1;
+          goto initQuestion;
+        }
+      }
+    case STOP_TEST:
+      handle_do_test(msg, conn_fd, &questions, ques_id,&point, number_of_questions);
+      return 0;
+    default:
       break;
     }
   }
-  /* hết vòng lặp mà chưa gửi END (ví dụ dừng giữa chừng) thì gửi điểm hiện tại */
-  msg.type = END;
-  sprintf(str,"SCORE:%d/%d",point, number_of_questions);
-  strcpy(msg.value,str);
-  send(conn_fd, &msg, sizeof(msg), 0);
   return 1;
 }
 
@@ -635,8 +634,12 @@ int handle_do_test(Message msg, int conn_fd, Question *question, int id, int *po
   case OVER_TIME:
     /* code */
     break;
-  case STOP:
-    /* code */
+  case STOP_TEST:
+    msg.type = STOP_TEST;
+    sprintf(str,"%d|%d",*point, total_questions);
+    strcpy(msg.value,str);
+    send(conn_fd, &msg, sizeof(msg), 0);
+    printf("[%d]: Stopped play\n", conn_fd);
     break;
   case CHOICE_ANSWER:
     /* code */
@@ -649,15 +652,7 @@ int handle_do_test(Message msg, int conn_fd, Question *question, int id, int *po
       if(answer == correct){
         (*point)++;
       }
-      if(id == total_questions){
-        msg.type = END;
-        sprintf(str,"SCORE:%d/%d",*point, total_questions);
-        strcpy(msg.value,str);
-        send(conn_fd, &msg, sizeof(msg), 0);
-        printf("[%d]:Finish test\n", conn_fd);
-      }else{
         return 0;
-      }
     }
     break;
   case CHANGE_QUESTION:

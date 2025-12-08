@@ -305,7 +305,7 @@ int start_test(int room_id){
       memset(&ans, 0, sizeof(Message));
       if (toupper(answer[0]) == 'Q')
       {
-        ans.type = STOP;
+        ans.type = STOP_TEST;
       }
       else
       {
