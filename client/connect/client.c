@@ -324,7 +324,136 @@ int start_test(int room_id){
       printf("\nTest ended. %s\n", msg.value);
       break;
     }
+    
+    if (msg.type == STOP_TEST)
+    {
+      printf("\nTest stopped. Score: %s\n", msg.value);
+      break;
+    }
   }
+  return msg.type;
+}
+
+int join_room(char *room_code)
+{
+  Message msg;
+  memset(&msg, 0, sizeof(Message));
+  msg.type = JOIN_ROOM;
+  strcpy(msg.data_type, "string");
+  strcpy(msg.value, room_code);
+  msg.length = strlen(msg.value);
+  
+  if (send(sockfd, &msg, sizeof(Message), 0) < 0)
+  {
+    printf("Send failed\n");
+    return -1;
+  }
+  
+  if (recv(sockfd, &msg, sizeof(Message), 0) < 0)
+  {
+    printf("Receive failed\n");
+    return -1;
+  }
+  
+  if (msg.type == JOIN_ROOM_SUCCESS)
+  {
+    printf("Joined room successfully! Room ID: %s\n", msg.value);
+  }
+  else if (msg.type == JOIN_ROOM_FAILED)
+  {
+    printf("Failed to join room: %s\n", msg.value);
+  }
+  
+  return msg.type;
+}
+
+int resume_test(int room_id)
+{
+  Message msg;
+  memset(&msg, 0, sizeof(Message));
+  msg.type = RESUME_TEST;
+  strcpy(msg.data_type, "int");
+  sprintf(msg.value, "%d", room_id);
+  msg.length = strlen(msg.value);
+  
+  if (send(sockfd, &msg, sizeof(Message), 0) < 0)
+  {
+    printf("Send failed\n");
+    return -1;
+  }
+  
+  if (recv(sockfd, &msg, sizeof(Message), 0) < 0)
+  {
+    printf("Receive failed\n");
+    return -1;
+  }
+  
+  if (msg.type == RESUME_TEST_SUCCESS)
+  {
+    printf("Resuming test...\n");
+    // Tiếp tục xử lý như start_test
+    while (1)
+    {
+      if (recv(sockfd, &msg, sizeof(msg), 0) <= 0)
+      {
+        printf("Connection closed\n");
+        break;
+      }
+      
+      if (msg.type == QUESTION)
+      {
+        char buffer[BUFF_SIZE];
+        strcpy(buffer, msg.value);
+        
+        char *idx = strtok(buffer, "|");
+        char *q = strtok(NULL, "|");
+        char *a = strtok(NULL, "|");
+        char *b = strtok(NULL, "|");
+        char *c = strtok(NULL, "|");
+        char *d = strtok(NULL, "|");
+        
+        printf("\nCau %s: %s\n", idx ? idx : "?", q ? q : "");
+        if (a) printf("A. %s\n", a);
+        if (b) printf("B. %s\n", b);
+        if (c) printf("C. %s\n", c);
+        if (d) printf("D. %s\n", d);
+        
+        char answer[10];
+        printf("Enter answer (A/B/C/D, Q to quit, S to submit): ");
+        scanf("%s", answer);
+        
+        Message ans;
+        memset(&ans, 0, sizeof(Message));
+        if (toupper(answer[0]) == 'Q')
+        {
+          ans.type = STOP_TEST;
+        }
+        else if (toupper(answer[0]) == 'S')
+        {
+          ans.type = SUBMIT_TEST;
+        }
+        else
+        {
+          ans.type = CHOICE_ANSWER;
+          ans.value[0] = toupper(answer[0]);
+          ans.value[1] = '\0';
+        }
+        send(sockfd, &ans, sizeof(ans), 0);
+        continue;
+      }
+      
+      if (msg.type == END || msg.type == STOP_TEST)
+      {
+        printf("\nTest result: %s\n", msg.value);
+        break;
+      }
+    }
+  }
+  else if (msg.type == RESUME_TEST_FAILED)
+  {
+    printf("Cannot resume test: %s\n", msg.value);
+  }
+  
   return msg.type;
 }
 
@@ -362,42 +491,60 @@ int main(int argc, char *argv[]){
                     while (is_logged_in)
                     {
                         /* code */
-                        printf("Menu after login:\n");
+                        printf("\n=== MENU ===\n");
                         printf("[1] My room\n");
                         printf("[2] Logout\n");
-                        printf("[3] New room\n");
+                        printf("[3] Create new room\n");
                         printf("[4] List rooms\n");
+                        printf("[5] Join room by code\n");
+                        printf("[6] Resume stopped test\n");
+                        printf("Choice: ");
                         scanf("%d", &choice1);
                         switch (choice1)
                         {
                         case 1:
-                            //TODO
+                            printf("My room feature - TODO\n");
                             break;
                         case 2:
                             logout();
                             is_logged_in = 0;
+                            printf("Logged out successfully!\n");
                             break;
                         case 3:
-                            //TODO
-                            printf("Enter number of questions: ");
-                            int num_questions;
-                            scanf("%d", &num_questions);
-                            printf("Enter total time: ");
-                            int total_time;
-                            scanf("%d", &total_time);
-                            int new_room_result = new_room(num_questions, total_time);
-                            switch (new_room_result){
-                            case NEW_ROOM_SUCCESS:
-                                printf("New room created successfully!\n");
-                                break;
-                            case NEW_ROOM_FAILED:
-                                printf("Failed to create new room!\n");
-                                break;
-                            default:
-                                printf("Unknown response from server!\n");
-                                break;
+                            {
+                                printf("Enter number of questions: ");
+                                int num_questions;
+                                scanf("%d", &num_questions);
+                                printf("Enter total time (seconds): ");
+                                int total_time;
+                                scanf("%d", &total_time);
+                                int new_room_result = new_room(num_questions, total_time);
+                                if (new_room_result == NEW_ROOM_SUCCESS)
+                                {
+                                    printf("Room created! You can share the room code with others.\n");
+                                }
+                                else
+                                {
+                                    printf("Failed to create room!\n");
+                                }
                             }
-                          break;
+                            break;
+                        case 5:
+                            {
+                                char room_code[20];
+                                printf("Enter room code: ");
+                                scanf("%s", room_code);
+                                join_room(room_code);
+                            }
+                            break;
+                        case 6:
+                            {
+                                printf("Enter room ID to resume: ");
+                                int resume_room_id;
+                                scanf("%d", &resume_room_id);
+                                resume_test(resume_room_id);
+                            }
+                            break;
                         case 4:
                             //TODO
                             printf("Listing rooms...\n");

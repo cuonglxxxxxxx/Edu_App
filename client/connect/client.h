@@ -45,6 +45,14 @@ enum msg_type
   NEW_ROOM_FAILED,
   LIST_ROOM,
   ROOM_STATUS,
+  CHOICE_QUESTION,
+  JOIN_ROOM,
+  JOIN_ROOM_SUCCESS,
+  JOIN_ROOM_FAILED,
+  SUBMIT_TEST,
+  RESUME_TEST,
+  RESUME_TEST_SUCCESS,
+  RESUME_TEST_FAILED,
 };
 
 typedef struct _message
@@ -67,5 +75,11 @@ int login(char username[], char password[]);
 int signup(char username[], char password[]);
 int logout();
 int change_password(char password[]);
+int new_room(int number_of_questions, int total_time);
+int join_room(char *room_code);
+int list_room();
+int room_status(int room_id);
+int start_test(int room_id);
+int resume_test(int room_id);
 
 #endif /* CLIENT_H_ */
