@@ -1,0 +1,17 @@
+<RCC>
+    <qresource prefix="/">
+        <file>main.qml</file>
+        <file>MenuStart.qml</file>
+        <file>MenuButton.qml</file>
+        <file>LoginPage.qml</file>
+        <file>SignUpPage.qml</file>
+        <file>MenuMain.qml</file>
+        <file>CreateNewRoom.qml</file>
+        <file>ListRoom.qml</file>
+        <file>RoomDetailPage.qml</file>
+        <file>ExamPage.qml</file>
+        <file>AnswerButton.qml</file>
+        <file>ResultPage.qml</file>
+        <file>CountDown.qml</file>
+    </qresource>
+</RCC>
