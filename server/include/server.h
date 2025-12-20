@@ -79,8 +79,8 @@ typedef struct _client
 {
   char login_account[BUFF_SIZE];
   int conn_fd;
-  int login_status; // [0: not login yet] & [1: logged in]
-  int room_id;      // 0: in offline mode, 1: in room 1, 2: in room 2, 3: in room 3
+  int login_status;
+  int room_id;
   struct _client *next;
 } Client;
 Client *head_client = NULL;
@@ -122,11 +122,8 @@ void add_client(int conn_fd);
 void delete_client(int conn_fd);
 Client *find_client(int conn_fd);
 
-Question get_question_by_id(int question_id);
 Question get_question_by_room_and_order(int room_id, int question_order);
-int get_total_questions_in_room(int room_id);
 
-// Room management - Database operations
 char* generate_room_code();
 int create_room_in_db(int owner_id, bool is_public, int total_time, int num_questions, char *room_code);
 int save_room_questions_to_db(int room_id, int *question_ids, int num_questions);
@@ -137,17 +134,15 @@ int can_user_join_room(int room_id, int user_id);
 int get_user_id_by_username(char *username);
 char get_user_answer_for_question(int session_id, int question_order);
 
-// Test session management
 int create_test_session(int room_id, int user_id, int total_time);
 int update_test_session(int session_id, int time_remaining);
 int get_test_session(int room_id, int user_id);
 int get_total_answered_questions(int session_id);
 int save_user_answer(int session_id, int question_id, char user_answer, int is_correct);
-int load_user_answers(int session_id, char *answers, int max_questions);
 int delete_user_answers(int session_id);
 int get_time_remaining(int session_id);
 
-// Request handlers
+
 int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE]);
 int handle_join_room_request(int conn_fd, char msg_data[BUFF_SIZE]);
 int handle_list_room_request(int conn_fd);
@@ -162,7 +157,6 @@ int login(int conn_fd, char msg_data[BUFF_SIZE]);
 int signup(char username[BUFF_SIZE], char password[BUFF_SIZE]);
 
 void *thread_start(void *client_fd);
-/*---------------- Utilities -------------------*/
 int connect_to_database()
 {
   char server[50], username[50], password[50], database[50];
@@ -226,13 +220,13 @@ void add_client(int conn_fd)
   Client *new = new_client();
   new->conn_fd = conn_fd;
   if (head_client == NULL)
-    head_client = new; // if linked list is empty
+    head_client = new;
   else
   {
-    Client *tmp = head_client; // assign head to p
+    Client *tmp = head_client;
     while (tmp->next != NULL)
-      tmp = tmp->next; // traverse the list until the last node
-    tmp->next = new;   // Point the previous last node to the new node created.
+      tmp = tmp->next;
+    tmp->next = new;
   }
 }
 
@@ -266,43 +260,6 @@ Client *find_client(int conn_fd)
     tmp = tmp->next;
   }
   return NULL;
-}
-
-Question get_question_by_id(int question_id)
-{
-    MYSQL_RES *res;
-    MYSQL_ROW row;
-    Question q;
-    char query[256];
-    
-    memset(&q, 0, sizeof(Question));
-    
-    sprintf(query, "SELECT id, content, optionA, optionB, optionC, optionD, correct, difficulty "
-                   "FROM questions WHERE id = %d", question_id);
-    
-    execute_query(query);
-    res = mysql_store_result(conn);
-    
-    if (res && (row = mysql_fetch_row(res)) != NULL)
-    {
-        q.id = atoi(row[0]);
-        strncpy(q.content, row[1], sizeof(q.content) - 1);
-        strncpy(q.optionA, row[2], sizeof(q.optionA) - 1);
-        strncpy(q.optionB, row[3], sizeof(q.optionB) - 1);
-        strncpy(q.optionC, row[4], sizeof(q.optionC) - 1);
-        strncpy(q.optionD, row[5], sizeof(q.optionD) - 1);
-        q.correct = row[6][0];
-        
-        if (strcmp(row[7], "easy") == 0)
-            q.difficulty = 0;
-        else if (strcmp(row[7], "medium") == 0)
-            q.difficulty = 1;
-        else
-            q.difficulty = 2;
-    }
-    
-    if (res) mysql_free_result(res);
-    return q;
 }
 
 Question get_question_by_room_and_order(int room_id, int question_order)
@@ -344,26 +301,6 @@ Question get_question_by_room_and_order(int room_id, int question_order)
     
     if (res) mysql_free_result(res);
     return q;
-}
-
-int get_total_questions_in_room(int room_id)
-{
-    MYSQL_RES *res;
-    MYSQL_ROW row;
-    char query[256];
-    int count = 0;
-    
-    sprintf(query, "SELECT COUNT(*) FROM room_questions WHERE room_id = %d", room_id);
-    execute_query(query);
-    res = mysql_store_result(conn);
-    
-    if (res && (row = mysql_fetch_row(res)) != NULL)
-    {
-        count = atoi(row[0]);
-    }
-    
-    if (res) mysql_free_result(res);
-    return count;
 }
 
 char* generate_room_code()
@@ -585,43 +522,13 @@ int save_user_answer(int session_id, int question_order, char user_answer, int i
     return 1;
 }
 
-int load_user_answers(int session_id, char *answers, int max_questions)
-{
-    MYSQL_RES *res;
-    MYSQL_ROW row;
-    char query[256];
-    
-    memset(answers, 0, max_questions);
-    
-    sprintf(query,
-        "SELECT question_index, user_answer FROM user_answers "
-        "WHERE session_id = %d ORDER BY question_index",
-        session_id);
-    
-    execute_query(query);
-    res = mysql_store_result(conn);
-    
-    while ((row = mysql_fetch_row(res)) != NULL)
-    {
-        int idx = atoi(row[0]) - 1;
-        if (idx >= 0 && idx < max_questions && row[1] != NULL)
-        {
-            answers[idx] = row[1][0];
-        }
-    }
-    
-    mysql_free_result(res);
-    return 1;
-}
-// message: "ispublic number_of_questions total_time"
 int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
 {
-    printf("[LOG]:Start handle_new_room_request()\n");
     Message msg;
     bool is_public = atoi(strtok(msg_data, " "));
     int number_of_questions = atoi(strtok(NULL, " "));
     int total_time_minute = atoi(strtok(NULL, " "));
-    int total_time = total_time_minute * 60; // chuyển sang giây
+    int total_time = total_time_minute * 60;
     
     Client *cli = find_client(conn_fd);
     if (cli == NULL || cli->login_status != AUTH)
@@ -634,7 +541,6 @@ int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
     
     pthread_mutex_lock(&mutex);
     
-    // Lấy user_id
     int user_id = get_user_id_by_username(cli->login_account);
     if (user_id == 0)
     {
@@ -645,13 +551,10 @@ int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
         return NEW_ROOM_FAILED;
     }
     
-    // Tạo room code
     char *room_code = generate_room_code();
     
-    // Tạo phòng trong DB
     int room_id = create_room_in_db(user_id, is_public, total_time, number_of_questions, room_code);
     
-    // Lấy random question IDs và lưu vào DB
     int *question_ids = get_random_question_ids(number_of_questions);
     save_room_questions_to_db(room_id, question_ids, number_of_questions);
     free(question_ids);
@@ -665,12 +568,9 @@ int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
     sprintf(msg.value, "%d|%s", room_id, room_code);
     msg.length = strlen(msg.value);
     send(conn_fd, &msg, sizeof(msg), 0);
-    
-    printf("[%d]: Created room %d with code %s\n", conn_fd, room_id, room_code);
     return NEW_ROOM_SUCCESS;
 }
 
-// message: "room_code"
 int handle_join_room_request(int conn_fd, char msg_data[BUFF_SIZE])
 {
     Message msg;
@@ -744,7 +644,6 @@ int handle_list_room_request(int conn_fd)
     int user_id = get_user_id_by_username(cli->login_account);
     memset(msg.value, 0, sizeof(msg.value));
     
-    // Lấy danh sách phòng: public HOẶC do user tạo
     sprintf(query, 
         "SELECT id, room_code, is_public, number_of_questions, owner_id "
         "FROM rooms "
@@ -755,12 +654,10 @@ int handle_list_room_request(int conn_fd)
     
     int total_rooms = mysql_num_rows(res);
     
-    // Ghi tổng số phòng
     offset = snprintf(msg.value, BUFF_SIZE, "%d\n", total_rooms);
     if (offset < 0 || offset >= BUFF_SIZE)
         offset = BUFF_SIZE - 1;
     
-    // Ghi thông tin từng phòng
     while ((row = mysql_fetch_row(res)) != NULL && offset < BUFF_SIZE - 1)
     {
         int is_owner = (atoi(row[5]) == user_id) ? 1 : 0;
@@ -1018,14 +915,11 @@ int get_point(int session_id){
 
   if ((row = mysql_fetch_row(res)) != NULL)
   {
-    // --- SỬA Ở ĐÂY ---
-    // Kiểm tra row[0] có NULL không trước khi atoi
     if (row[0] != NULL) {
         point = atoi(row[0]);
     } else {
-        point = 0; // Nếu NULL (không có dữ liệu) thì điểm là 0
+        point = 0;
     }
-    // ----------------
   }
 
   mysql_free_result(res);
@@ -1040,7 +934,6 @@ int handle_do_test(Message msg, int conn_fd, Question *question, int id, int tot
   switch (msg.type)
   {
   case OVER_TIME:
-    /* code */
     break;
   case END:
     msg.type = END;
@@ -1056,13 +949,12 @@ int handle_do_test(Message msg, int conn_fd, Question *question, int id, int tot
       answer = toupper(msg.value[0]);
       char correct = toupper(question->correct);
       if (isdigit((unsigned char)correct))
-        correct = 'A' + (correct - '1'); // nếu DB lưu 1-4 thì chuyển sang A-D
+        correct = 'A' + (correct - '1');
       save_user_answer(session_id,ques_order, answer, (answer == correct) ? 1 : 0);
         return 0;
     }
     break;
   case CHANGE_QUESTION:
-    /* code */ 
     break;
   case STOP_TEST:
     char val[100];
