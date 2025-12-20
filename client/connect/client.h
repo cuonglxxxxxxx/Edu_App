@@ -31,31 +31,28 @@ enum msg_type
   SAME_OLD_PASSWORD,
   CHANGE_PASSWORD_SUCCESS,
   PLAY_ALONE,
-  PLAY_PVP,
-  STOP_GAME,
+  STOP_TEST,
   QUESTION,
   CHOICE_ANSWER,
-  CORRECT_ANSWER,
-  FOUND_PLAYER,
-  NOT_FOUND_PLAYER,
-  ENEMY_CURRENT_DATA,
-  WIN,
-  WIN_PVP,
+  END,
   LOSE,
-  LOSE_PVP,
   DRAW,
   OVER_TIME,
   LOGOUT,
-  FIFTY_FIFTY,
-  CALL_PHONE,
-  VOTE,
   CHANGE_QUESTION,
   NEW_ROOM,
   NEW_ROOM_SUCCESS,
   NEW_ROOM_FAILED,
   LIST_ROOM,
   ROOM_STATUS,
-  START_TEST,
+  CHOICE_QUESTION,
+  JOIN_ROOM,
+  JOIN_ROOM_SUCCESS,
+  JOIN_ROOM_FAILED,
+  SUBMIT_TEST,
+  RESUME_TEST,
+  RESUME_TEST_SUCCESS,
+  RESUME_TEST_FAILED,
 };
 
 typedef struct _message
@@ -78,5 +75,11 @@ int login(char username[], char password[]);
 int signup(char username[], char password[]);
 int logout();
 int change_password(char password[]);
+int new_room(int number_of_questions, int total_time);
+int join_room(char *room_code);
+int list_room();
+int room_status(int room_id);
+int start_test(int room_id);
+int resume_test(int room_id);
 
 #endif /* CLIENT_H_ */
