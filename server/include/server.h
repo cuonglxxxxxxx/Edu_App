@@ -58,6 +58,7 @@ enum msg_type
   RESUME_TEST,
   RESUME_TEST_SUCCESS,
   RESUME_TEST_FAILED,
+  TIME_REMAIN,
 };
 
 enum login_status
@@ -144,14 +145,16 @@ int get_total_answered_questions(int session_id);
 int save_user_answer(int session_id, int question_id, char user_answer, int is_correct);
 int load_user_answers(int session_id, char *answers, int max_questions);
 int delete_user_answers(int session_id);
+int get_time_remaining(int session_id);
 
 // Request handlers
 int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE]);
 int handle_join_room_request(int conn_fd, char msg_data[BUFF_SIZE]);
 int handle_list_room_request(int conn_fd);
 int handle_room_status_request(int conn_fd, char msg_data[BUFF_SIZE]);
+int handle_time_remain_request(int conn_fd, char msg_data[BUFF_SIZE]);
 int handle_test_request(int conn_fd, char msg_data[BUFF_SIZE],int isResume);
-int handle_do_test(Message msg, int conn_fd, Question *question, int id, int total_questions, int session_id);
+int handle_do_test(Message msg, int conn_fd, Question *question, int id, int total_questions, int session_id,int ques_order);
 int get_point(int session_id);
 
 
@@ -569,14 +572,14 @@ int get_test_session(int room_id, int user_id)
     mysql_free_result(res);
     return 0;
 }
-int save_user_answer(int session_id, int question_id, char user_answer, int is_correct)
+int save_user_answer(int session_id, int question_order, char user_answer, int is_correct)
 {
     char query[512];
     sprintf(query,
-        "INSERT INTO user_answers (session_id, question_id, user_answer, is_correct) "
+        "INSERT INTO user_answers (session_id, question_order, user_answer, is_correct) "
         "VALUES (%d, %d, '%c', %d) "
         "ON DUPLICATE KEY UPDATE user_answer='%c', is_correct=%d, answered_at=CURRENT_TIMESTAMP",
-        session_id, question_id, user_answer, is_correct,
+        session_id, question_order, user_answer, is_correct,
         user_answer, is_correct);
     execute_query(query);
     return 1;
@@ -617,7 +620,8 @@ int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
     Message msg;
     bool is_public = atoi(strtok(msg_data, " "));
     int number_of_questions = atoi(strtok(NULL, " "));
-    int total_time = atoi(strtok(NULL, " "));
+    int total_time_minute = atoi(strtok(NULL, " "));
+    int total_time = total_time_minute * 60; // chuyển sang giây
     
     Client *cli = find_client(conn_fd);
     if (cli == NULL || cli->login_status != AUTH)
@@ -804,6 +808,26 @@ int get_total_answered_questions(int session_id)
     return count;
 }
 
+int get_time_remaining(int session_id)
+{
+    MYSQL_RES *res;
+    MYSQL_ROW row;
+    char query[256];
+    int time_remaining = 0;
+    
+    sprintf(query, "SELECT time_remaining FROM test_sessions WHERE id = %d", session_id);
+    execute_query(query);
+    res = mysql_store_result(conn);
+    
+    if (res && (row = mysql_fetch_row(res)) != NULL)
+    {
+        time_remaining = atoi(row[0]);
+    }
+    
+    if (res) mysql_free_result(res);
+    return time_remaining;
+}
+
 int handle_room_status_request(int conn_fd, char msg_data[BUFF_SIZE])
 {
     Message msg;
@@ -818,17 +842,23 @@ int handle_room_status_request(int conn_fd, char msg_data[BUFF_SIZE])
     Room room = get_room_from_db(requested_room);
     int user_id = get_user_id_by_username(find_client(conn_fd)->login_account);
     int isStoped = 0;
+    int time_remain =0;
     int session_id = get_test_session(requested_room, user_id);
     if(session_id !=0){ // chua test lan nao
       isStoped = 1;
     }else if(get_total_answered_questions(session_id) == 0){ // da lam test xong hoac chua lam cau nao
       isStoped = 0;
     }
+    if(isStoped){
+      time_remain = get_time_remaining(session_id);
+    }else{
+      time_remain = room.total_time;
+    }
     snprintf(msg.value, BUFF_SIZE,
-        "total_time:%d questions:%d isStoped:%d code:%s public:%d ",
-        room.total_time, room.number_of_questions, isStoped,
+        "total_time:%d questions:%d isStoped:%d time_remain:%d code:%s public:%d ",
+        room.total_time, room.number_of_questions, isStoped, time_remain,
         room.room_code, room.is_public ? 1 : 0);
-    
+    printf("[LOG]: Room status: %s\n", msg.value);
     pthread_mutex_unlock(&mutex);
     
     msg.length = strlen(msg.value);
@@ -836,6 +866,33 @@ int handle_room_status_request(int conn_fd, char msg_data[BUFF_SIZE])
     
     printf("[%d]: Room status requested\n", conn_fd);
     return ROOM_STATUS;
+}
+
+int handle_time_remain_request(int conn_fd, char msg_data[BUFF_SIZE]){
+  Message msg;
+  memset(&msg, 0, sizeof(Message));
+  msg.type = TIME_REMAIN;
+  sprintf(msg.data_type, "string");
+
+  pthread_mutex_lock(&mutex);
+
+  int room_id = atoi(msg_data);
+  int user_id = get_user_id_by_username(find_client(conn_fd)->login_account);
+  int session_id = get_test_session(room_id, user_id);
+  int time_remaining = get_time_remaining(session_id);
+  if(time_remaining == 0){
+    time_remaining = get_room_from_db(room_id).total_time;
+  }
+  snprintf(msg.value, BUFF_SIZE,
+      "%d",
+      time_remaining);
+  printf("[LOG]: Time remaining: %s\n", msg.value);
+  pthread_mutex_unlock(&mutex);
+
+  msg.length = strlen(msg.value);
+  send(conn_fd, &msg, sizeof(Message), 0);
+
+  return TIME_REMAIN;
 }
 
 int delete_user_answers(int session_id){
@@ -896,11 +953,11 @@ recvLabel:
     {
     case OVER_TIME:
     case CHOICE_ANSWER:
-      re = handle_do_test(msg, conn_fd, &questions, ques_id, number_of_questions, session_id);
+      re = handle_do_test(msg, conn_fd, &questions, ques_id, number_of_questions, session_id, ques_id + 1);
       if(re == 0) continue;
       return 0;
     case CHANGE_QUESTION:
-      handle_do_test(msg, conn_fd, &questions, ques_id, number_of_questions, session_id);
+      handle_do_test(msg, conn_fd, &questions, ques_id, number_of_questions, session_id, ques_id + 1);
       ques_id--;
       goto initQuestion;
     case CHOICE_QUESTION:
@@ -914,10 +971,10 @@ recvLabel:
         }
       }
     case END:
-      handle_do_test(msg, conn_fd, &questions, ques_id, number_of_questions, session_id);
+      handle_do_test(msg, conn_fd, &questions, ques_id, number_of_questions, session_id, ques_id + 1);
       return 0;
     case STOP_TEST:
-      handle_do_test(msg, conn_fd, &questions, ques_id, number_of_questions, session_id);
+      handle_do_test(msg, conn_fd, &questions, ques_id, number_of_questions, session_id, ques_id + 1);
       return 0;
     default:
       break;
@@ -932,9 +989,8 @@ char get_user_answer_for_question(int session_id, int question_order){
   char query[256];
   char answer = 0;
 
-  sprintf(query, "SELECT ua.user_answer FROM user_answers ua "
-                 "JOIN room_questions rq ON ua.question_id = rq.question_id "
-                 "WHERE ua.session_id = %d AND rq.question_order = %d",
+  sprintf(query, "SELECT user_answer FROM user_answers "
+                 "WHERE session_id = %d AND question_order = %d",
                  session_id, question_order);
   execute_query(query);
   res = mysql_store_result(conn);
@@ -977,7 +1033,7 @@ int get_point(int session_id){
   return point;
 }
 
-int handle_do_test(Message msg, int conn_fd, Question *question, int id, int total_questions,int session_id){
+int handle_do_test(Message msg, int conn_fd, Question *question, int id, int total_questions,int session_id, int ques_order){
   char str[100];
   char answer;
 
@@ -1001,7 +1057,7 @@ int handle_do_test(Message msg, int conn_fd, Question *question, int id, int tot
       char correct = toupper(question->correct);
       if (isdigit((unsigned char)correct))
         correct = 'A' + (correct - '1'); // nếu DB lưu 1-4 thì chuyển sang A-D
-      save_user_answer(session_id,question->id, answer, (answer == correct) ? 1 : 0);
+      save_user_answer(session_id,ques_order, answer, (answer == correct) ? 1 : 0);
         return 0;
     }
     break;
@@ -1012,8 +1068,10 @@ int handle_do_test(Message msg, int conn_fd, Question *question, int id, int tot
     char val[100];
     strcpy(val, msg.value);
     int time_remaining = atoi(strtok(val, " "));
-    int time_to_minute = time_remaining / 60;
-    update_test_session(session_id, time_to_minute); 
+    printf("[LOG]:time_remaining=%d\n", time_remaining);
+    update_test_session(session_id, time_remaining); 
+    msg.type = STOP_TEST;
+    send(conn_fd, &msg, sizeof(msg), 0);
     break;
   default:
     break;
@@ -1169,6 +1227,10 @@ void *thread_start(void *client_fd)
       case ROOM_STATUS:
         printf("[%d]: %s request room status\n", conn_fd, cli->login_account);
         handle_room_status_request(conn_fd, msg.value);
+        break;
+      case TIME_REMAIN:
+        printf("[%d]: %s request time remaining\n", conn_fd, cli->login_account);
+        handle_time_remain_request(conn_fd, msg.value);
         break;
       case LOGOUT:
         cli->login_status = UN_AUTH;

@@ -66,12 +66,12 @@ CREATE TABLE test_sessions (
 CREATE TABLE user_answers (
     id INT AUTO_INCREMENT PRIMARY KEY,
     session_id INT NOT NULL,
-    question_id INT NOT NULL,
+    question_order INT NOT NULL,
     user_answer CHAR(1),
     is_correct TINYINT DEFAULT 0,
     answered_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (session_id) REFERENCES test_sessions(id) ON DELETE CASCADE,
-    FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE,
-    UNIQUE KEY unique_answer (session_id, question_id)
+    FOREIGN KEY (question_order) REFERENCES questions(id) ON DELETE CASCADE,
+    UNIQUE KEY unique_answer (session_id, question_order)
 );
 
