@@ -31,6 +31,7 @@ public:
     static BackEnd *instance;
     Q_PROPERTY(QString user_name READ getUserName WRITE setUserName NOTIFY userNameChanged);
     Q_PROPERTY(QVariantList room_list READ getRoomList NOTIFY roomListChanged);
+    Q_PROPERTY(QVariantList topic_list READ getTopicList NOTIFY topicListChanged);
     Q_PROPERTY(QVariant room_detail READ getRoomDetail NOTIFY roomDetailChanged);
     Q_PROPERTY(QString question READ getQuestion NOTIFY questionChanged);
     Q_PROPERTY(QString a READ getA NOTIFY aChanged);
@@ -47,6 +48,7 @@ public:
 
     QString getUserName() const;
     QVariantList getRoomList() const;
+    QVariantList getTopicList() const;
     QVariant getRoomDetail() const;
     QString getQuestion();
     QString getA();
@@ -68,8 +70,9 @@ public:
     Q_INVOKABLE void signIn(QString username, QString password);
     Q_INVOKABLE void signUp(QString username, QString password);
     Q_INVOKABLE void logOut();
-    Q_INVOKABLE void new_room(QString isPublic,int number_of_questions, int total_time);
+    Q_INVOKABLE void new_room(QString isPublic, QString topicSelection, int total_time);
     Q_INVOKABLE void list_room();
+    Q_INVOKABLE void list_topics();
     Q_INVOKABLE void room_details(QString room_id);
     Q_INVOKABLE void start_test(int room_id);
     Q_INVOKABLE void resume_test(int room_id);
@@ -91,6 +94,7 @@ signals:
     void signupSuccess();
     void accountExist();
     void roomListChanged();
+    void topicListChanged();
     void roomDetailChanged();
     void questionChanged();
     void aChanged();
@@ -106,5 +110,6 @@ signals:
 private:
     QString user_name;
     QVariantList room_list;
+    QVariantList topic_list;
 };
 #endif // BACKEND_H

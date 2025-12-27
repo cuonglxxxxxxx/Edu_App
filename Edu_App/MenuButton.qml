@@ -8,11 +8,13 @@ Button {
   flat: Boolean
   highlighted: Boolean
 
+  property color buttonColor: "#0A0F1F" // Default color
+
   signal click()
 
   background: Rectangle {
           radius: 8
-          color: "#0A0F1F"
+          color: button.buttonColor
           border.width: 2
           border.color: "#00D1FF"
   }
