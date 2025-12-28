@@ -1,4 +1,6 @@
 #include "backend.h"
+#include <QClipboard>
+#include <QGuiApplication>
 extern "C"
 {
     #include "client.h"
@@ -628,24 +630,39 @@ void BackEnd::room_details(QString room_id)
     int number_of_questions = 0;
     int isStoped = 0;
     int time_remain =0;
-    if (sscanf(msg.value, "total_time:%d questions:%d isStoped:%d time_remain:%d", &total_time,&number_of_questions, &isStoped,&time_remain) == 4)
+    char code[50] = ""; // Biến chứa mã phòng
+    char isPublic[10] = ""; // Biến chứa trạng thái public
+    char owner[100] = ""; // [MỚI] Biến chứa tên chủ phòng
+
+
+    // [CẬP NHẬT] Thêm owner:%99s vào chuỗi định dạng sscanf
+    int parsed = sscanf(msg.value, 
+           "total_time:%d questions:%d isStoped:%d time_remain:%d code:%49s public:%9s owner:%99s", 
+           &total_time, &number_of_questions, &isStoped, &time_remain, code, isPublic, owner);
+
+    // Log của bạn: total_time:1080 questions:5 isStoped:1 time_remain:1080 code:JGEFWJZ5 public:1
+
+    if (parsed >= 5) // Đọc được ít nhất 4 thông số đầu là OK
     {
-      printf("Tong thoi gian: %d\n", total_time);
-      printf("So cau hoi: %d\n", number_of_questions);
-      if(isStoped!=0){
-          isStoped =1 ;
-      }
-      printf("Bi tam dung: %d\n", isStoped);
+        printf("[DEBUG] Info - Code: %s, Owner: %s\n", code, owner);
     }
     else
     {
-      printf("Khong the doc thong tin phong: %s\n", msg.value);
+        printf("Parse failed: %s\n", msg.value);
     }
+
     QVariantMap roomDetailMap;
+    roomDetailMap["id"] = room_id; // Vẫn cần lưu ID để start_test dùng
     roomDetailMap["total_time"] = total_time;
     roomDetailMap["number_of_questions"] = number_of_questions;
-    roomDetailMap["isStoped"] = isStoped ;
-    roomDetailMap["time_remain"] = time_remain ;
+    roomDetailMap["isStoped"] = isStoped;
+    roomDetailMap["time_remain"] = time_remain;
+    
+    // Thêm Code vào map để QML hiển thị
+    roomDetailMap["code"] = QString(code); 
+    // [MỚI] Lưu owner vào map để QML dùng
+    roomDetailMap["owner"] = QString(owner);
+    
     room_detail = roomDetailMap;
     emit roomDetailChanged();
 }
@@ -664,6 +681,13 @@ void BackEnd::start_test(int room_id){
     exit(0);
     return;
   }
+  // Cập nhật ngay trạng thái local là ĐANG CHẠY (0)
+    // Để ExamPage không bị hiểu nhầm là đang tạm dừng
+    QVariantMap detail = room_detail.toMap();
+    detail["isStoped"] = 0; 
+    room_detail = detail;
+    emit roomDetailChanged();
+    // --------------------------------
   pthread_t tid;
   pthread_create(&tid, NULL, thread_recv, NULL);
 }
@@ -897,4 +921,10 @@ bool BackEnd::joinRoomById(QString roomId)
         printf("[DEBUG] Invalid Data (Questions <= 0) or Parse Failed. Count=%d, Ques=%d\n", itemsParsed, number_of_questions);
         return false; 
     }
+}
+void BackEnd::copyToClipboard(QString text)
+{
+    QClipboard *clipboard = QGuiApplication::clipboard();
+    clipboard->setText(text);
+    printf("[LOG] Copied to clipboard: %s\n", text.toStdString().c_str());
 }

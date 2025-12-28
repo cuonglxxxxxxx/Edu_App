@@ -47,7 +47,7 @@ Page {
         }
         MenuButton {
             id: joinRoomButton
-            text: "Join Room by ID"
+            text: "Join Room by Code"
             width: 400
             onClicked: btnJoinClick()
         }

@@ -22,13 +22,8 @@ QT_BEGIN_MOC_NAMESPACE
 QT_WARNING_PUSH
 QT_WARNING_DISABLE_DEPRECATED
 struct qt_meta_stringdata_BackEnd_t {
-<<<<<<< HEAD
-    QByteArrayData data[59];
-    char stringdata0[640];
-=======
-    QByteArrayData data[75];
-    char stringdata0[858];
->>>>>>> f08e0f9dc81e9289fe69c336711ddab8e33c7c0d
+    QByteArrayData data[81];
+    char stringdata0[918];
 };
 #define QT_MOC_LITERAL(idx, ofs, len) \
     Q_STATIC_BYTE_ARRAY_DATA_HEADER_INITIALIZER_WITH_OFFSET(len, \
@@ -50,54 +45,6 @@ QT_MOC_LITERAL(9, 105, 13), // "wrongPassword"
 QT_MOC_LITERAL(10, 119, 13), // "signupSuccess"
 QT_MOC_LITERAL(11, 133, 12), // "accountExist"
 QT_MOC_LITERAL(12, 146, 15), // "roomListChanged"
-<<<<<<< HEAD
-QT_MOC_LITERAL(13, 162, 17), // "roomDetailChanged"
-QT_MOC_LITERAL(14, 180, 15), // "questionChanged"
-QT_MOC_LITERAL(15, 196, 8), // "aChanged"
-QT_MOC_LITERAL(16, 205, 8), // "bChanged"
-QT_MOC_LITERAL(17, 214, 8), // "cChanged"
-QT_MOC_LITERAL(18, 223, 8), // "dChanged"
-QT_MOC_LITERAL(19, 232, 17), // "userAnswerChanged"
-QT_MOC_LITERAL(20, 250, 12), // "pointChanged"
-QT_MOC_LITERAL(21, 263, 24), // "numberOfQuestionsChanged"
-QT_MOC_LITERAL(22, 288, 15), // "connectToServer"
-QT_MOC_LITERAL(23, 304, 18), // "disconnectToServer"
-QT_MOC_LITERAL(24, 323, 6), // "signIn"
-QT_MOC_LITERAL(25, 330, 8), // "username"
-QT_MOC_LITERAL(26, 339, 8), // "password"
-QT_MOC_LITERAL(27, 348, 6), // "signUp"
-QT_MOC_LITERAL(28, 355, 6), // "logOut"
-QT_MOC_LITERAL(29, 362, 8), // "new_room"
-QT_MOC_LITERAL(30, 371, 8), // "isPublic"
-QT_MOC_LITERAL(31, 380, 19), // "number_of_questions"
-QT_MOC_LITERAL(32, 400, 10), // "total_time"
-QT_MOC_LITERAL(33, 411, 9), // "list_room"
-QT_MOC_LITERAL(34, 421, 12), // "room_details"
-QT_MOC_LITERAL(35, 434, 7), // "room_id"
-QT_MOC_LITERAL(36, 442, 10), // "start_test"
-QT_MOC_LITERAL(37, 453, 11), // "resume_test"
-QT_MOC_LITERAL(38, 465, 12), // "choiceAnswer"
-QT_MOC_LITERAL(39, 478, 6), // "answer"
-QT_MOC_LITERAL(40, 485, 14), // "choiceQuestion"
-QT_MOC_LITERAL(41, 500, 11), // "question_id"
-QT_MOC_LITERAL(42, 512, 7), // "endTest"
-QT_MOC_LITERAL(43, 520, 8), // "stopTest"
-QT_MOC_LITERAL(44, 529, 5), // "times"
-QT_MOC_LITERAL(45, 535, 13), // "checkRoomCode"
-QT_MOC_LITERAL(46, 549, 4), // "code"
-QT_MOC_LITERAL(47, 554, 12), // "joinRoomById"
-QT_MOC_LITERAL(48, 567, 6), // "roomId"
-QT_MOC_LITERAL(49, 574, 9), // "user_name"
-QT_MOC_LITERAL(50, 584, 9), // "room_list"
-QT_MOC_LITERAL(51, 594, 11), // "room_detail"
-QT_MOC_LITERAL(52, 606, 8), // "question"
-QT_MOC_LITERAL(53, 615, 1), // "a"
-QT_MOC_LITERAL(54, 617, 1), // "b"
-QT_MOC_LITERAL(55, 619, 1), // "c"
-QT_MOC_LITERAL(56, 621, 1), // "d"
-QT_MOC_LITERAL(57, 623, 10), // "userAnswer"
-QT_MOC_LITERAL(58, 634, 5) // "point"
-=======
 QT_MOC_LITERAL(13, 162, 16), // "topicListChanged"
 QT_MOC_LITERAL(14, 179, 19), // "questionListChanged"
 QT_MOC_LITERAL(15, 199, 17), // "roomDetailChanged"
@@ -151,16 +98,21 @@ QT_MOC_LITERAL(62, 720, 11), // "question_id"
 QT_MOC_LITERAL(63, 732, 7), // "endTest"
 QT_MOC_LITERAL(64, 740, 8), // "stopTest"
 QT_MOC_LITERAL(65, 749, 5), // "times"
-QT_MOC_LITERAL(66, 755, 9), // "user_name"
-QT_MOC_LITERAL(67, 765, 9), // "room_list"
-QT_MOC_LITERAL(68, 775, 10), // "topic_list"
-QT_MOC_LITERAL(69, 786, 13), // "question_list"
-QT_MOC_LITERAL(70, 800, 11), // "room_detail"
-QT_MOC_LITERAL(71, 812, 8), // "question"
-QT_MOC_LITERAL(72, 821, 10), // "userAnswer"
-QT_MOC_LITERAL(73, 832, 5), // "point"
-QT_MOC_LITERAL(74, 838, 19) // "number_of_questions"
->>>>>>> f08e0f9dc81e9289fe69c336711ddab8e33c7c0d
+QT_MOC_LITERAL(66, 755, 13), // "checkRoomCode"
+QT_MOC_LITERAL(67, 769, 4), // "code"
+QT_MOC_LITERAL(68, 774, 12), // "joinRoomById"
+QT_MOC_LITERAL(69, 787, 6), // "roomId"
+QT_MOC_LITERAL(70, 794, 15), // "copyToClipboard"
+QT_MOC_LITERAL(71, 810, 4), // "text"
+QT_MOC_LITERAL(72, 815, 9), // "user_name"
+QT_MOC_LITERAL(73, 825, 9), // "room_list"
+QT_MOC_LITERAL(74, 835, 10), // "topic_list"
+QT_MOC_LITERAL(75, 846, 13), // "question_list"
+QT_MOC_LITERAL(76, 860, 11), // "room_detail"
+QT_MOC_LITERAL(77, 872, 8), // "question"
+QT_MOC_LITERAL(78, 881, 10), // "userAnswer"
+QT_MOC_LITERAL(79, 892, 5), // "point"
+QT_MOC_LITERAL(80, 898, 19) // "number_of_questions"
 
     },
     "BackEnd\0userNameChanged\0\0connectSuccess\0"
@@ -174,16 +126,6 @@ QT_MOC_LITERAL(74, 838, 19) // "number_of_questions"
     "pointChanged\0numberOfQuestionsChanged\0"
     "connectToServer\0disconnectToServer\0"
     "signIn\0username\0password\0signUp\0logOut\0"
-<<<<<<< HEAD
-    "new_room\0isPublic\0number_of_questions\0"
-    "total_time\0list_room\0room_details\0"
-    "room_id\0start_test\0resume_test\0"
-    "choiceAnswer\0answer\0choiceQuestion\0"
-    "question_id\0endTest\0stopTest\0times\0"
-    "checkRoomCode\0code\0joinRoomById\0roomId\0"
-    "user_name\0room_list\0room_detail\0"
-    "question\0a\0b\0c\0d\0userAnswer\0point"
-=======
     "new_room\0isPublic\0topicSelection\0"
     "total_time\0list_room\0list_topics\0"
     "list_questions\0topicId\0create_topic\0"
@@ -194,10 +136,11 @@ QT_MOC_LITERAL(74, 838, 19) // "number_of_questions"
     "room_details\0room_id\0start_test\0"
     "resume_test\0choiceAnswer\0answer\0"
     "choiceQuestion\0question_id\0endTest\0"
-    "stopTest\0times\0user_name\0room_list\0"
-    "topic_list\0question_list\0room_detail\0"
-    "question\0userAnswer\0point\0number_of_questions"
->>>>>>> f08e0f9dc81e9289fe69c336711ddab8e33c7c0d
+    "stopTest\0times\0checkRoomCode\0code\0"
+    "joinRoomById\0roomId\0copyToClipboard\0"
+    "text\0user_name\0room_list\0topic_list\0"
+    "question_list\0room_detail\0question\0"
+    "userAnswer\0point\0number_of_questions"
 };
 #undef QT_MOC_LITERAL
 
@@ -207,107 +150,64 @@ static const uint qt_meta_data_BackEnd[] = {
        8,       // revision
        0,       // classname
        0,    0, // classinfo
-<<<<<<< HEAD
-      36,   14, // methods
-      11,  260, // properties
-=======
-      45,   14, // methods
-      13,  360, // properties
->>>>>>> f08e0f9dc81e9289fe69c336711ddab8e33c7c0d
+      48,   14, // methods
+      13,  384, // properties
        0,    0, // enums/sets
        0,    0, // constructors
        0,       // flags
       22,       // signalCount
 
  // signals: name, argc, parameters, tag, flags
-<<<<<<< HEAD
-       1,    0,  194,    2, 0x06 /* Public */,
-       3,    0,  195,    2, 0x06 /* Public */,
-       4,    0,  196,    2, 0x06 /* Public */,
-       5,    0,  197,    2, 0x06 /* Public */,
-       6,    0,  198,    2, 0x06 /* Public */,
-       7,    0,  199,    2, 0x06 /* Public */,
-       8,    0,  200,    2, 0x06 /* Public */,
-       9,    0,  201,    2, 0x06 /* Public */,
-      10,    0,  202,    2, 0x06 /* Public */,
-      11,    0,  203,    2, 0x06 /* Public */,
-      12,    0,  204,    2, 0x06 /* Public */,
-      13,    0,  205,    2, 0x06 /* Public */,
-      14,    0,  206,    2, 0x06 /* Public */,
-      15,    0,  207,    2, 0x06 /* Public */,
-      16,    0,  208,    2, 0x06 /* Public */,
-      17,    0,  209,    2, 0x06 /* Public */,
-      18,    0,  210,    2, 0x06 /* Public */,
-      19,    0,  211,    2, 0x06 /* Public */,
-      20,    0,  212,    2, 0x06 /* Public */,
-      21,    0,  213,    2, 0x06 /* Public */,
+       1,    0,  254,    2, 0x06 /* Public */,
+       3,    0,  255,    2, 0x06 /* Public */,
+       4,    0,  256,    2, 0x06 /* Public */,
+       5,    0,  257,    2, 0x06 /* Public */,
+       6,    0,  258,    2, 0x06 /* Public */,
+       7,    0,  259,    2, 0x06 /* Public */,
+       8,    0,  260,    2, 0x06 /* Public */,
+       9,    0,  261,    2, 0x06 /* Public */,
+      10,    0,  262,    2, 0x06 /* Public */,
+      11,    0,  263,    2, 0x06 /* Public */,
+      12,    0,  264,    2, 0x06 /* Public */,
+      13,    0,  265,    2, 0x06 /* Public */,
+      14,    0,  266,    2, 0x06 /* Public */,
+      15,    0,  267,    2, 0x06 /* Public */,
+      16,    0,  268,    2, 0x06 /* Public */,
+      17,    0,  269,    2, 0x06 /* Public */,
+      18,    0,  270,    2, 0x06 /* Public */,
+      19,    0,  271,    2, 0x06 /* Public */,
+      20,    0,  272,    2, 0x06 /* Public */,
+      21,    0,  273,    2, 0x06 /* Public */,
+      22,    0,  274,    2, 0x06 /* Public */,
+      23,    0,  275,    2, 0x06 /* Public */,
 
  // methods: name, argc, parameters, tag, flags
-      22,    0,  214,    2, 0x02 /* Public */,
-      23,    0,  215,    2, 0x02 /* Public */,
-      24,    2,  216,    2, 0x02 /* Public */,
-      27,    2,  221,    2, 0x02 /* Public */,
-      28,    0,  226,    2, 0x02 /* Public */,
-      29,    3,  227,    2, 0x02 /* Public */,
-      33,    0,  234,    2, 0x02 /* Public */,
-      34,    1,  235,    2, 0x02 /* Public */,
-      36,    1,  238,    2, 0x02 /* Public */,
-      37,    1,  241,    2, 0x02 /* Public */,
-      38,    1,  244,    2, 0x02 /* Public */,
-      40,    1,  247,    2, 0x02 /* Public */,
-      42,    0,  250,    2, 0x02 /* Public */,
-      43,    1,  251,    2, 0x02 /* Public */,
-      45,    1,  254,    2, 0x02 /* Public */,
-      47,    1,  257,    2, 0x02 /* Public */,
-=======
-       1,    0,  239,    2, 0x06 /* Public */,
-       3,    0,  240,    2, 0x06 /* Public */,
-       4,    0,  241,    2, 0x06 /* Public */,
-       5,    0,  242,    2, 0x06 /* Public */,
-       6,    0,  243,    2, 0x06 /* Public */,
-       7,    0,  244,    2, 0x06 /* Public */,
-       8,    0,  245,    2, 0x06 /* Public */,
-       9,    0,  246,    2, 0x06 /* Public */,
-      10,    0,  247,    2, 0x06 /* Public */,
-      11,    0,  248,    2, 0x06 /* Public */,
-      12,    0,  249,    2, 0x06 /* Public */,
-      13,    0,  250,    2, 0x06 /* Public */,
-      14,    0,  251,    2, 0x06 /* Public */,
-      15,    0,  252,    2, 0x06 /* Public */,
-      16,    0,  253,    2, 0x06 /* Public */,
-      17,    0,  254,    2, 0x06 /* Public */,
-      18,    0,  255,    2, 0x06 /* Public */,
-      19,    0,  256,    2, 0x06 /* Public */,
-      20,    0,  257,    2, 0x06 /* Public */,
-      21,    0,  258,    2, 0x06 /* Public */,
-      22,    0,  259,    2, 0x06 /* Public */,
-      23,    0,  260,    2, 0x06 /* Public */,
-
- // methods: name, argc, parameters, tag, flags
-      24,    0,  261,    2, 0x02 /* Public */,
-      25,    0,  262,    2, 0x02 /* Public */,
-      26,    2,  263,    2, 0x02 /* Public */,
-      29,    2,  268,    2, 0x02 /* Public */,
-      30,    0,  273,    2, 0x02 /* Public */,
-      31,    3,  274,    2, 0x02 /* Public */,
-      35,    0,  281,    2, 0x02 /* Public */,
-      36,    0,  282,    2, 0x02 /* Public */,
-      37,    1,  283,    2, 0x02 /* Public */,
-      39,    2,  286,    2, 0x02 /* Public */,
-      41,    3,  291,    2, 0x02 /* Public */,
-      43,    1,  298,    2, 0x02 /* Public */,
-      44,    7,  301,    2, 0x02 /* Public */,
-      51,    3,  316,    2, 0x02 /* Public */,
-      53,    1,  323,    2, 0x02 /* Public */,
-      54,    7,  326,    2, 0x02 /* Public */,
-      55,    1,  341,    2, 0x02 /* Public */,
-      57,    1,  344,    2, 0x02 /* Public */,
-      58,    1,  347,    2, 0x02 /* Public */,
-      59,    1,  350,    2, 0x02 /* Public */,
-      61,    1,  353,    2, 0x02 /* Public */,
-      63,    0,  356,    2, 0x02 /* Public */,
-      64,    1,  357,    2, 0x02 /* Public */,
->>>>>>> f08e0f9dc81e9289fe69c336711ddab8e33c7c0d
+      24,    0,  276,    2, 0x02 /* Public */,
+      25,    0,  277,    2, 0x02 /* Public */,
+      26,    2,  278,    2, 0x02 /* Public */,
+      29,    2,  283,    2, 0x02 /* Public */,
+      30,    0,  288,    2, 0x02 /* Public */,
+      31,    3,  289,    2, 0x02 /* Public */,
+      35,    0,  296,    2, 0x02 /* Public */,
+      36,    0,  297,    2, 0x02 /* Public */,
+      37,    1,  298,    2, 0x02 /* Public */,
+      39,    2,  301,    2, 0x02 /* Public */,
+      41,    3,  306,    2, 0x02 /* Public */,
+      43,    1,  313,    2, 0x02 /* Public */,
+      44,    7,  316,    2, 0x02 /* Public */,
+      51,    3,  331,    2, 0x02 /* Public */,
+      53,    1,  338,    2, 0x02 /* Public */,
+      54,    7,  341,    2, 0x02 /* Public */,
+      55,    1,  356,    2, 0x02 /* Public */,
+      57,    1,  359,    2, 0x02 /* Public */,
+      58,    1,  362,    2, 0x02 /* Public */,
+      59,    1,  365,    2, 0x02 /* Public */,
+      61,    1,  368,    2, 0x02 /* Public */,
+      63,    0,  371,    2, 0x02 /* Public */,
+      64,    1,  372,    2, 0x02 /* Public */,
+      66,    1,  375,    2, 0x02 /* Public */,
+      68,    1,  378,    2, 0x02 /* Public */,
+      70,    1,  381,    2, 0x02 /* Public */,
 
  // signals: parameters
     QMetaType::Void,
@@ -342,24 +242,6 @@ static const uint qt_meta_data_BackEnd[] = {
     QMetaType::Void, QMetaType::QString, QMetaType::QString, QMetaType::Int,   32,   33,   34,
     QMetaType::Void,
     QMetaType::Void,
-<<<<<<< HEAD
-    QMetaType::Void, QMetaType::Int,   44,
-    QMetaType::QString, QMetaType::QString,   46,
-    QMetaType::Bool, QMetaType::QString,   48,
-
- // properties: name, type, flags
-      49, QMetaType::QString, 0x00495003,
-      50, QMetaType::QVariantList, 0x00495001,
-      51, QMetaType::QVariant, 0x00495001,
-      52, QMetaType::QString, 0x00495001,
-      53, QMetaType::QString, 0x00495001,
-      54, QMetaType::QString, 0x00495001,
-      55, QMetaType::QString, 0x00495001,
-      56, QMetaType::QString, 0x00495001,
-      57, QMetaType::QString, 0x00495001,
-      58, QMetaType::QString, 0x00495001,
-      31, QMetaType::QString, 0x00495001,
-=======
     QMetaType::Void, QMetaType::QString,   38,
     QMetaType::Void, QMetaType::QString, QMetaType::Int,   40,   32,
     QMetaType::Void, QMetaType::QString, QMetaType::QString, QMetaType::Int,   42,   40,   32,
@@ -375,22 +257,24 @@ static const uint qt_meta_data_BackEnd[] = {
     QMetaType::Void, QMetaType::QString,   62,
     QMetaType::Void,
     QMetaType::Void, QMetaType::Int,   65,
+    QMetaType::QString, QMetaType::QString,   67,
+    QMetaType::Bool, QMetaType::QString,   69,
+    QMetaType::Void, QMetaType::QString,   71,
 
  // properties: name, type, flags
-      66, QMetaType::QString, 0x00495003,
-      67, QMetaType::QVariantList, 0x00495001,
-      68, QMetaType::QVariantList, 0x00495001,
-      69, QMetaType::QVariantList, 0x00495001,
-      70, QMetaType::QVariant, 0x00495001,
-      71, QMetaType::QString, 0x00495001,
+      72, QMetaType::QString, 0x00495003,
+      73, QMetaType::QVariantList, 0x00495001,
+      74, QMetaType::QVariantList, 0x00495001,
+      75, QMetaType::QVariantList, 0x00495001,
+      76, QMetaType::QVariant, 0x00495001,
+      77, QMetaType::QString, 0x00495001,
       46, QMetaType::QString, 0x00495001,
       47, QMetaType::QString, 0x00495001,
       48, QMetaType::QString, 0x00495001,
       49, QMetaType::QString, 0x00495001,
-      72, QMetaType::QString, 0x00495001,
-      73, QMetaType::QString, 0x00495001,
-      74, QMetaType::QString, 0x00495001,
->>>>>>> f08e0f9dc81e9289fe69c336711ddab8e33c7c0d
+      78, QMetaType::QString, 0x00495001,
+      79, QMetaType::QString, 0x00495001,
+      80, QMetaType::QString, 0x00495001,
 
  // properties: notify_signal_id
        0,
@@ -427,35 +311,6 @@ void BackEnd::qt_static_metacall(QObject *_o, QMetaObject::Call _c, int _id, voi
         case 8: _t->signupSuccess(); break;
         case 9: _t->accountExist(); break;
         case 10: _t->roomListChanged(); break;
-<<<<<<< HEAD
-        case 11: _t->roomDetailChanged(); break;
-        case 12: _t->questionChanged(); break;
-        case 13: _t->aChanged(); break;
-        case 14: _t->bChanged(); break;
-        case 15: _t->cChanged(); break;
-        case 16: _t->dChanged(); break;
-        case 17: _t->userAnswerChanged(); break;
-        case 18: _t->pointChanged(); break;
-        case 19: _t->numberOfQuestionsChanged(); break;
-        case 20: _t->connectToServer(); break;
-        case 21: _t->disconnectToServer(); break;
-        case 22: _t->signIn((*reinterpret_cast< QString(*)>(_a[1])),(*reinterpret_cast< QString(*)>(_a[2]))); break;
-        case 23: _t->signUp((*reinterpret_cast< QString(*)>(_a[1])),(*reinterpret_cast< QString(*)>(_a[2]))); break;
-        case 24: _t->logOut(); break;
-        case 25: _t->new_room((*reinterpret_cast< QString(*)>(_a[1])),(*reinterpret_cast< int(*)>(_a[2])),(*reinterpret_cast< int(*)>(_a[3]))); break;
-        case 26: _t->list_room(); break;
-        case 27: _t->room_details((*reinterpret_cast< QString(*)>(_a[1]))); break;
-        case 28: _t->start_test((*reinterpret_cast< int(*)>(_a[1]))); break;
-        case 29: _t->resume_test((*reinterpret_cast< int(*)>(_a[1]))); break;
-        case 30: _t->choiceAnswer((*reinterpret_cast< QString(*)>(_a[1]))); break;
-        case 31: _t->choiceQuestion((*reinterpret_cast< QString(*)>(_a[1]))); break;
-        case 32: _t->endTest(); break;
-        case 33: _t->stopTest((*reinterpret_cast< int(*)>(_a[1]))); break;
-        case 34: { QString _r = _t->checkRoomCode((*reinterpret_cast< QString(*)>(_a[1])));
-            if (_a[0]) *reinterpret_cast< QString*>(_a[0]) = std::move(_r); }  break;
-        case 35: { bool _r = _t->joinRoomById((*reinterpret_cast< QString(*)>(_a[1])));
-            if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
-=======
         case 11: _t->topicListChanged(); break;
         case 12: _t->questionListChanged(); break;
         case 13: _t->roomDetailChanged(); break;
@@ -490,7 +345,11 @@ void BackEnd::qt_static_metacall(QObject *_o, QMetaObject::Call _c, int _id, voi
         case 42: _t->choiceQuestion((*reinterpret_cast< QString(*)>(_a[1]))); break;
         case 43: _t->endTest(); break;
         case 44: _t->stopTest((*reinterpret_cast< int(*)>(_a[1]))); break;
->>>>>>> f08e0f9dc81e9289fe69c336711ddab8e33c7c0d
+        case 45: { QString _r = _t->checkRoomCode((*reinterpret_cast< QString(*)>(_a[1])));
+            if (_a[0]) *reinterpret_cast< QString*>(_a[0]) = std::move(_r); }  break;
+        case 46: { bool _r = _t->joinRoomById((*reinterpret_cast< QString(*)>(_a[1])));
+            if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
+        case 47: _t->copyToClipboard((*reinterpret_cast< QString(*)>(_a[1]))); break;
         default: ;
         }
     } else if (_c == QMetaObject::IndexOfMethod) {
@@ -713,23 +572,13 @@ int BackEnd::qt_metacall(QMetaObject::Call _c, int _id, void **_a)
     if (_id < 0)
         return _id;
     if (_c == QMetaObject::InvokeMetaMethod) {
-<<<<<<< HEAD
-        if (_id < 36)
+        if (_id < 48)
             qt_static_metacall(this, _c, _id, _a);
-        _id -= 36;
+        _id -= 48;
     } else if (_c == QMetaObject::RegisterMethodArgumentMetaType) {
-        if (_id < 36)
+        if (_id < 48)
             *reinterpret_cast<int*>(_a[0]) = -1;
-        _id -= 36;
-=======
-        if (_id < 45)
-            qt_static_metacall(this, _c, _id, _a);
-        _id -= 45;
-    } else if (_c == QMetaObject::RegisterMethodArgumentMetaType) {
-        if (_id < 45)
-            *reinterpret_cast<int*>(_a[0]) = -1;
-        _id -= 45;
->>>>>>> f08e0f9dc81e9289fe69c336711ddab8e33c7c0d
+        _id -= 48;
     }
 #ifndef QT_NO_PROPERTIES
     else if (_c == QMetaObject::ReadProperty || _c == QMetaObject::WriteProperty

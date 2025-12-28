@@ -6,44 +6,42 @@ Page {
     id: joinRoomPage
     width: 1280
     height: 960
-
-    // Nhận biến backEnd từ MenuMain truyền sang
     property var backEnd 
-
-    // Màu nền giống MenuMain
-    background: Rectangle { color: "#E8F3FF" } 
+    background: Rectangle { color: "#E8F3FF" }
 
     ColumnLayout {
         anchors.centerIn: parent
         spacing: 25
-        width: 400 // Giới hạn chiều rộng cho đẹp
+        width: 400
 
         Text {
-            text: "NHẬP MÃ PHÒNG THI"
+            text: "NHẬP MÃ CODE PHÒNG"
             font.pixelSize: 26
             font.bold: true
-            color: "black"
             Layout.alignment: Qt.AlignHCenter
         }
 
-        // Ô nhập liệu
         TextField {
-            id: txtRoomId
-            placeholderText: "Ví dụ: 15"
+            id: txtRoomCode 
+            placeholderText: "Ví dụ: 87N5516Z"
             Layout.fillWidth: true
             Layout.preferredHeight: 50
             font.pixelSize: 18
             horizontalAlignment: Text.AlignHCenter
             selectByMouse: true
             
+            // Tự động viết hoa code khi nhập
+            inputMethodHints: Qt.ImhUppercaseOnly
+            onTextChanged: text = text.toUpperCase()
+
             background: Rectangle {
                 color: "white"
                 radius: 10
                 border.color: parent.activeFocus ? "#2196F3" : "#bdc3c7"
                 border.width: 2
             }
-            
-            // Bấm Enter cũng kích hoạt nút Vào phòng
+
+            // Bấm Enter thì kích hoạt nút luôn
             onAccepted: btnJoin.clicked()
         }
 
@@ -64,35 +62,34 @@ Page {
             }
 
             background: Rectangle {
-                color: txtRoomId.text.length > 0 ? "#4CAF50" : "#95a5a6"
+                // [ĐÃ SỬA LỖI] Thay txtRoomId thành txtRoomCode
+                color: txtRoomCode.text.length > 0 ? "#4CAF50" : "#95a5a6"
                 radius: 10
             }
             
-            enabled: txtRoomId.text.length > 0
+            // [ĐÃ SỬA LỖI] Thay txtRoomId thành txtRoomCode
+            enabled: txtRoomCode.text.length > 0
             
             onClicked: {
-                // 1. Lấy mã phòng và xóa khoảng trắng thừa (trim)
-                var codeToCheck = txtRoomId.text.trim()
+                var codeInput = txtRoomCode.text.trim()
+                console.log("Checking Code: " + codeInput)
                 
-                console.log("Đang kiểm tra phòng ID: " + codeToCheck)
+                // 1. Gọi hàm tìm ID từ Code (Hàm này phải có bên C++ backend.cpp)
+                var foundId = backEnd.checkRoomCode(codeInput)
 
-                // 2. Gọi C++ check logic
-                // Hàm này trả về true/false và tự cập nhật biến room_detail trong C++
-                var result = backEnd.joinRoomById(codeToCheck)
-
-                if (result === true) {
-                    console.log("Mã đúng -> Chuyển trang")
+                if (foundId !== "") {
+                    console.log("Tìm thấy phòng! Code: " + codeInput + " -> ID: " + foundId)
                     
-                    // 3. Chuyển trang và TRUYỀN ID PHÒNG
+                    // 2. Gọi API lấy chi tiết phòng để cập nhật dữ liệu (quan trọng)
+                    backEnd.room_details(foundId)
+
+                    // 3. Chuyển trang và truyền ID (RoomDetailPage dùng ID để start test)
                     stackView.push("RoomDetailPage.qml", { 
                         "backEnd": backEnd,
-                        
-                        // QUAN TRỌNG: Tên biến phải là "room_id" (có gạch dưới) 
-                        // để khớp với property bên RoomDetailPage
-                        "room_id": codeToCheck  
+                        "room_id": foundId 
                     })
                 } else {
-                    console.log("Mã sai hoặc lỗi server")
+                    console.log("Không tìm thấy phòng với mã: " + codeInput)
                     errorPopup.open()
                 }
             }
@@ -127,10 +124,13 @@ Page {
         standardButtons: Dialog.Ok
 
         contentItem: Text {
-            text: "Phòng không tồn tại hoặc ID không hợp lệ!"
+            text: "Không tìm thấy phòng!\nVui lòng kiểm tra lại mã Code."
             font.pixelSize: 16
             color: "red"
             padding: 20
+            width: 300
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
         }
     }
 }

@@ -93,6 +93,7 @@ public:
     // Q_INVOKABLE void getTimeRemain(int session_id);
     Q_INVOKABLE QString checkRoomCode(QString code);
     Q_INVOKABLE bool joinRoomById(QString roomId);
+    Q_INVOKABLE void copyToClipboard(QString text);
 
 signals:
     void userNameChanged();
