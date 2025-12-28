@@ -72,6 +72,7 @@ void *thread_recv(void *arg)
                 detail["isStoped"] = 0;
                 BackEnd::instance->room_detail = detail;
                 emit BackEnd::instance->roomDetailChanged();
+                return NULL;
             }
             // ------------------------------
             break;
@@ -83,7 +84,7 @@ void *thread_recv(void *arg)
                     BackEnd::instance->room_detail = detail;
                     emit BackEnd::instance->roomDetailChanged();
                 }
-                break;
+                return NULL;
             case OVER_TIME:
                 return NULL;
             }
@@ -123,6 +124,16 @@ QString BackEnd::getUserName() const
 QVariantList BackEnd::getRoomList() const
 {
     return room_list;
+}
+
+QVariantList BackEnd::getTopicList() const
+{
+    return topic_list;
+}
+
+QVariantList BackEnd::getQuestionList() const
+{
+    return question_list;
 }
 
 QVariant BackEnd::getRoomDetail() const
@@ -258,18 +269,18 @@ void BackEnd::logOut()
     logout();
 }
 
-void BackEnd::new_room(QString isPublic,int number_of_questions, int total_time)
+void BackEnd::new_room(QString isPublic, QString topicSelection, int total_time)
 {
     Message msg;
     int sendBytes;
     memset(&msg, 0, sizeof(Message));
 
     msg.type = NEW_ROOM;
-    strcpy(msg.data_type, "string int int");
-    snprintf(msg.value, sizeof(msg.value), "%s %d %d",
+    strcpy(msg.data_type, "string");
+    snprintf(msg.value, sizeof(msg.value), "%s|%d|%s",
              isPublic.toStdString().c_str(),
-             number_of_questions,
-             total_time);
+             total_time,
+             topicSelection.toStdString().c_str());
     msg.length = strlen(msg.value);
 
     sendBytes = send(sockfd, &msg, sizeof(Message), 0);
@@ -286,6 +297,213 @@ void BackEnd::new_room(QString isPublic,int number_of_questions, int total_time)
         printf("Receive failed\n");
         return;
     }
+}
+
+void BackEnd::list_topics()
+{
+    Message msg;
+    memset(&msg, 0, sizeof(Message));
+    msg.type = LIST_TOPICS;
+    strcpy(msg.data_type, "none");
+    msg.length = 0;
+
+    if (send(sockfd, &msg, sizeof(Message), 0) < 0) return;
+
+    if (recv(sockfd, &msg, sizeof(Message), 0) < 0) return;
+
+    while (msg.type != LIST_TOPICS)
+    {
+        if (recv(sockfd, &msg, sizeof(Message), 0) < 0) return;
+    }
+
+    int total_topics = atoi(msg.value);
+    char *details = strchr(msg.value, '\n');
+
+    topic_list.clear();
+    if (total_topics > 0 && details != NULL)
+    {
+        details++;
+        QString data = QString::fromUtf8(details);
+        QStringList lines = data.split('\n', Qt::SkipEmptyParts);
+        
+        for (const QString &line : lines) {
+            QStringList parts = line.split('|');
+            if (parts.size() >= 5) {
+                QVariantMap topicInfo;
+                topicInfo["id"] = parts[0];
+                topicInfo["name"] = parts[1];
+                topicInfo["isOwner"] = parts[2].toInt();
+                topicInfo["isPublic"] = parts[3].toInt();
+                topicInfo["questionCount"] = parts[4].toInt();
+                
+                if (parts.size() >= 6) {
+                    topicInfo["ownerName"] = parts[5];
+                } else {
+                    topicInfo["ownerName"] = "Unknown";
+                }
+                
+                topic_list.append(topicInfo);
+            } else {
+                printf("[ERROR] Line has incorrect format (parts=%d)\n", parts.size());
+            }
+        }
+    }
+    emit topicListChanged();
+}
+
+void BackEnd::list_questions(QString topicId)
+{
+    Message msg;
+    memset(&msg, 0, sizeof(Message));
+    msg.type = LIST_QUESTIONS;
+    sprintf(msg.value, "%s", topicId.toStdString().c_str());
+    msg.length = strlen(msg.value);
+
+    if (send(sockfd, &msg, sizeof(Message), 0) < 0) return;
+    if (recv(sockfd, &msg, sizeof(Message), 0) < 0) return;
+
+    while (msg.type != LIST_QUESTIONS)
+    {
+        if (recv(sockfd, &msg, sizeof(Message), 0) < 0) return;
+    }
+
+    int total_questions = atoi(msg.value);
+    char *details = strchr(msg.value, '\n');
+
+    question_list.clear();
+    if (total_questions > 0 && details != NULL)
+    {
+        details++;
+        for (int i = 0; i < total_questions && details != NULL; i++)
+        {
+            QVariantMap questionInfo;
+            char id[20], content[512], a[256], b[256], c[256], d[256], correct[5];
+            
+            if (sscanf(details, "%[^|]|%[^|]|%[^|]|%[^|]|%[^|]|%[^|]|%[^\n]", 
+                       id, content, a, b, c, d, correct) == 7)
+            {
+                questionInfo["id"] = QString(id);
+                questionInfo["content"] = QString(content);
+                questionInfo["a"] = QString(a);
+                questionInfo["b"] = QString(b);
+                questionInfo["c"] = QString(c);
+                questionInfo["d"] = QString(d);
+                questionInfo["correct"] = QString(correct);
+                question_list.append(questionInfo);
+            }
+            details = strchr(details, '\n');
+            if (details) details++;
+        }
+    }
+    emit questionListChanged();
+}
+
+void BackEnd::create_topic(QString name, int isPublic)
+{
+    Message msg;
+    memset(&msg, 0, sizeof(Message));
+    msg.type = CREATE_TOPIC;
+    sprintf(msg.value, "%s|%d", name.toStdString().c_str(), isPublic);
+    msg.length = strlen(msg.value);
+    if (send(sockfd, &msg, sizeof(Message), 0) < 0) return;
+    if (recv(sockfd, &msg, sizeof(Message), 0) < 0) return;
+    list_topics(); // Refresh list
+}
+
+void BackEnd::edit_topic(QString id, QString name, int isPublic)
+{
+    Message msg;
+    memset(&msg, 0, sizeof(Message));
+    msg.type = EDIT_TOPIC;
+    sprintf(msg.value, "%s|%s|%d", id.toStdString().c_str(), name.toStdString().c_str(), isPublic);
+    msg.length = strlen(msg.value);
+    if (send(sockfd, &msg, sizeof(Message), 0) < 0) return;
+    if (recv(sockfd, &msg, sizeof(Message), 0) < 0) return;
+    list_topics(); // Refresh list
+}
+
+void BackEnd::delete_topic(QString id)
+{
+    Message msg;
+    memset(&msg, 0, sizeof(Message));
+    msg.type = DELETE_TOPIC;
+    sprintf(msg.value, "%s", id.toStdString().c_str());
+    msg.length = strlen(msg.value);
+    if (send(sockfd, &msg, sizeof(Message), 0) < 0) return;
+    if (recv(sockfd, &msg, sizeof(Message), 0) < 0) return;
+    list_topics(); // Refresh list
+}
+
+void BackEnd::add_question(QString topicId, QString content, QString a, QString b, QString c, QString d, QString correct)
+{
+    Message msg;
+    memset(&msg, 0, sizeof(Message));
+    msg.type = ADD_QUESTION;
+    sprintf(msg.value, "%s|%s|%s|%s|%s|%s|%s", 
+            topicId.toStdString().c_str(), content.toStdString().c_str(),
+            a.toStdString().c_str(), b.toStdString().c_str(),
+            c.toStdString().c_str(), d.toStdString().c_str(),
+            correct.toStdString().c_str());
+    msg.length = strlen(msg.value);
+    if (send(sockfd, &msg, sizeof(Message), 0) < 0) return;
+    if (recv(sockfd, &msg, sizeof(Message), 0) < 0) return;
+}
+
+void BackEnd::create_topic_with_questions(QString name, int isPublic, QString questionsStr)
+{
+    // 1. Create Topic
+    Message msg;
+    memset(&msg, 0, sizeof(Message));
+    msg.type = CREATE_TOPIC;
+    sprintf(msg.value, "%s|%d", name.toStdString().c_str(), isPublic);
+    msg.length = strlen(msg.value);
+    
+    if (send(sockfd, &msg, sizeof(Message), 0) < 0) return;
+    if (recv(sockfd, &msg, sizeof(Message), 0) < 0) return;
+    
+    // Server returns new Topic ID in msg.value
+    QString newTopicId = QString(msg.value);
+    
+    // 2. Add Questions
+    if (questionsStr.isEmpty()) {
+        list_topics();
+        return;
+    }
+
+    QStringList questions = questionsStr.split("###");
+    for (const QString &qStr : questions) {
+        QStringList parts = qStr.split("|");
+        if (parts.size() == 6) {
+            add_question(newTopicId, parts[0], parts[1], parts[2], parts[3], parts[4], parts[5]);
+        }
+    }
+    list_topics();
+}
+
+void BackEnd::delete_question(QString id)
+{
+    Message msg;
+    memset(&msg, 0, sizeof(Message));
+    msg.type = DELETE_QUESTION;
+    sprintf(msg.value, "%s", id.toStdString().c_str());
+    msg.length = strlen(msg.value);
+    if (send(sockfd, &msg, sizeof(Message), 0) < 0) return;
+    if (recv(sockfd, &msg, sizeof(Message), 0) < 0) return;
+}
+
+void BackEnd::edit_question(QString id, QString content, QString a, QString b, QString c, QString d, QString correct)
+{
+    Message msg;
+    memset(&msg, 0, sizeof(Message));
+    msg.type = EDIT_QUESTION;
+    sprintf(msg.value, "%s|%s|%s|%s|%s|%s|%s", 
+            id.toStdString().c_str(), content.toStdString().c_str(),
+            a.toStdString().c_str(), b.toStdString().c_str(),
+            c.toStdString().c_str(), d.toStdString().c_str(),
+            correct.toStdString().c_str());
+    msg.length = strlen(msg.value);
+    if (send(sockfd, &msg, sizeof(Message), 0) < 0) return;
+    if (recv(sockfd, &msg, sizeof(Message), 0) < 0) return;
 }
 
 void BackEnd::list_room()

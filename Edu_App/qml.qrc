@@ -13,5 +13,8 @@
         <file>AnswerButton.qml</file>
         <file>ResultPage.qml</file>
         <file>CountDown.qml</file>
+        <file>ListTopics.qml</file>
+        <file>TopicQuestions.qml</file>
+        <file>CreateTopicPage.qml</file>
     </qresource>
 </RCC>

@@ -1,34 +1,52 @@
-create schema edu_app;
-use edu_app;
+DROP SCHEMA IF EXISTS edu_app;
+CREATE SCHEMA edu_app;
+USE edu_app;
+
+-- 1. Bảng Users
 CREATE TABLE users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     username VARCHAR(50) UNIQUE NOT NULL,
     password VARCHAR(200) NOT NULL,
     status TINYINT DEFAULT 1
 );
-INSERT INTO users (username, password, status)
-VALUES ('admin', 'admin123', 1);
-INSERT INTO users (username, password, status)
-VALUES ('cuong', '123', 1);
+
+INSERT INTO users (username, password, status) VALUES ('admin', 'admin123', 1);
+INSERT INTO users (username, password, status) VALUES ('cuong', '123', 1);
+
+-- 2. Bảng Topics (Mới)
+CREATE TABLE topics (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    owner_id INT NOT NULL,
+    is_public TINYINT DEFAULT 0, -- 0: Private, 1: Public
+    FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Dữ liệu mẫu cho Topics
+INSERT INTO topics (name, owner_id, is_public) VALUES ('Kiến thức chung', 1, 1);
+INSERT INTO topics (name, owner_id, is_public) VALUES ('Lịch sử Việt Nam', 1, 1);
+INSERT INTO topics (name, owner_id, is_public) VALUES ('Toán học', 1, 0);
+
+-- 3. Bảng Questions (Bỏ difficulty, thêm topic_id)
 CREATE TABLE questions (
     id INT AUTO_INCREMENT PRIMARY KEY,
+    topic_id INT NOT NULL,
     content TEXT NOT NULL,
     optionA VARCHAR(255) NOT NULL,
     optionB VARCHAR(255) NOT NULL,
     optionC VARCHAR(255) NOT NULL,
     optionD VARCHAR(255) NOT NULL,
     correct CHAR(1) NOT NULL,
-    difficulty ENUM('easy', 'medium', 'hard') DEFAULT 'medium'
+    FOREIGN KEY (topic_id) REFERENCES topics(id) ON DELETE CASCADE
 );
-INSERT INTO questions (content, optionA, optionB, optionC, optionD, correct, difficulty) VALUES
-('Trái đất có mấy lục địa?', '4', '5', '6', '7', 'C', 'easy'),
-('Nguyên tố hóa học có số hiệu nguyên tử 1 là gì?', 'Hidro (H)', 'Oxi (O)', 'Cacbon (C)', 'Nitơ (N)', 'A', 'easy'),
-('Việt Nam giành độc lập hoàn toàn vào năm nào?', '1945', '1954', '1975', '1986', 'C', 'medium'),
-('Trong tin học, đơn vị lưu trữ lớn hơn GB là gì?', 'MB', 'TB', 'KB', 'PB', 'B', 'medium'),
-('Thuật toán nào sau đây có độ phức tạp trung bình là O(n log n)?', 'Bubble Sort', 'Quick Sort', 'Selection Sort', 'Insertion Sort', 'B', 'hard'),
-('Ai được xem là cha đẻ của ngôn ngữ C?', 'Bill Gates', 'Linus Torvalds', 'Dennis Ritchie', 'Bjarne Stroustrup', 'C', 'hard');
 
--- Bảng lưu thông tin phòng thi
+-- Dữ liệu mẫu cho Questions
+INSERT INTO questions (topic_id, content, optionA, optionB, optionC, optionD, correct) VALUES
+(1, 'Trái đất có mấy lục địa?', '4', '5', '6', '7', 'C'),
+(1, 'Nguyên tố hóa học có số hiệu nguyên tử 1 là gì?', 'Hidro (H)', 'Oxi (O)', 'Cacbon (C)', 'Nitơ (N)', 'A'),
+(2, 'Việt Nam giành độc lập hoàn toàn vào năm nào?', '1945', '1954', '1975', '1986', 'C');
+
+-- 4. Bảng Rooms
 CREATE TABLE rooms (
     id INT AUTO_INCREMENT PRIMARY KEY,
     room_code VARCHAR(20) UNIQUE NOT NULL,
@@ -39,7 +57,7 @@ CREATE TABLE rooms (
     FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- Bảng lưu câu hỏi của từng phòng
+-- 5. Bảng Room Questions
 CREATE TABLE room_questions (
     id INT AUTO_INCREMENT PRIMARY KEY,
     room_id INT NOT NULL,
@@ -50,7 +68,7 @@ CREATE TABLE room_questions (
     UNIQUE KEY unique_room_question (room_id, question_order)
 );
 
--- Bảng lưu trạng thái bài thi của từng user
+-- 6. Bảng Test Sessions
 CREATE TABLE test_sessions (
     id INT AUTO_INCREMENT PRIMARY KEY,
     room_id INT NOT NULL,
@@ -62,7 +80,7 @@ CREATE TABLE test_sessions (
     UNIQUE KEY unique_session (room_id, user_id)
 );
 
--- Bảng lưu các câu trả lời
+-- 7. Bảng User Answers
 CREATE TABLE user_answers (
     id INT AUTO_INCREMENT PRIMARY KEY,
     session_id INT NOT NULL,
@@ -74,4 +92,3 @@ CREATE TABLE user_answers (
     FOREIGN KEY (question_order) REFERENCES questions(id) ON DELETE CASCADE,
     UNIQUE KEY unique_answer (session_id, question_order)
 );
-
