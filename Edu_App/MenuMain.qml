@@ -47,6 +47,14 @@ Page {
         }
 
         MenuButton {
+            id: myTopicsButton
+            text: "My Topics"
+            width: 400
+
+            onClicked: btn3Click()
+        }
+
+        MenuButton {
             id: logOutButton
             text: "Log Out"
             width: 400
@@ -63,6 +71,11 @@ Page {
     function btn2Click(){
         backEnd.list_room()
         stackView.push("ListRoom.qml",{"backEnd": backEnd})
+    }
+
+    function btn3Click() {
+        backEnd.list_topics()
+        stackView.push("ListTopics.qml", { "backEnd": backEnd })
     }
 
     function btn4Click() {

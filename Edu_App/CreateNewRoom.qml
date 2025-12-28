@@ -11,53 +11,88 @@ Page {
 
     property BackEnd backEnd
 
-    // Model chứa tất cả topic lấy từ C++
     ListModel { id: allTopicsModel }
-    
-    // Model chứa các topic đang hiển thị (sau khi search)
     ListModel { id: filteredTopicsModel }
-
-    // Model chứa các topic đã chọn (để hiển thị bên trái)
     ListModel { id: selectedTopicsModel }
+    ListModel { id: tempQuestionModel }
 
-    // Model chứa các câu hỏi tự soạn (NEW)
-    ListModel { id: customQuestionsModel }
+    // Lưu trữ dữ liệu chọn cho từng topic
+    property var randomCounts: ({})      // { "topicID": count }
+    property var manualSelections: ({})  // { "topicID": [qId1, qId2] }
+    property var selectionModes: ({})    // { "topicID": "R" or "M" }
 
-    // Hàm cập nhật danh sách hiển thị dựa trên từ khóa tìm kiếm
+    // Lưu trạng thái lọc hiện tại
+    property int currentFilterMode: 0 // 0: All, 1: My Topics
+
     function filterTopics(query) {
         filteredTopicsModel.clear()
         var lowerQuery = query.toLowerCase()
         for (var i = 0; i < allTopicsModel.count; i++) {
             var item = allTopicsModel.get(i)
-            if (item.name.toLowerCase().indexOf(lowerQuery) !== -1) {
+            
+            // 1. Kiểm tra từ khóa tìm kiếm
+            var nameMatch = item.name.toLowerCase().indexOf(lowerQuery) !== -1
+            
+            // 2. Kiểm tra bộ lọc
+            var filterMatch = true
+            if (currentFilterMode === 1) { // Chỉ hiện của tôi
+                filterMatch = (item.isOwner === 1 || item.isOwner === true)
+            }
+
+            if (nameMatch && filterMatch) {
                 filteredTopicsModel.append(item)
             }
         }
     }
 
-    // Hàm cập nhật danh sách đã chọn (Bên trái)
     function updateSelectedTopics() {
         selectedTopicsModel.clear()
         for (var i = 0; i < allTopicsModel.count; i++) {
             var item = allTopicsModel.get(i)
-            if (item.selectedCount > 0) {
-                selectedTopicsModel.append(item)
+            var mode = selectionModes[item.id] || ""
+            var count = 0
+            
+            if (mode === "R") {
+                count = randomCounts[item.id] || 0
+            } else if (mode === "M") {
+                var list = manualSelections[item.id] || []
+                count = list.length
+            }
+
+            if (count > 0) {
+                selectedTopicsModel.append({
+                    "id": item.id,
+                    "name": item.name,
+                    "count": count,
+                    "mode": mode
+                })
             }
         }
     }
 
     Connections {
         target: backEnd
-        onTopicListChanged: {
+        function onTopicListChanged() {
             allTopicsModel.clear()
             var list = backEnd.topic_list
             for (var i = 0; i < list.length; i++) {
-                var obj = list[i]
-                obj.selectedCount = 0 
-                allTopicsModel.append(obj)
+                allTopicsModel.append(list[i])
             }
             filterTopics(searchInput.text)
             updateSelectedTopics()
+        }
+        
+        function onQuestionListChanged() {
+            tempQuestionModel.clear()
+            var list = backEnd.question_list
+            var currentTopicId = manualSelectPopup.topicId
+            var selectedIds = manualSelections[currentTopicId] || []
+
+            for (var i = 0; i < list.length; i++) {
+                var q = list[i]
+                q.checked = (selectedIds.indexOf(q.id) !== -1)
+                tempQuestionModel.append(q)
+            }
         }
     }
 
@@ -73,401 +108,177 @@ Page {
         spacing: 20
 
         // ============================================================
-        // CỘT TRÁI: CẤU HÌNH & TỔNG QUAN
+        // CỘT TRÁI: CẤU HÌNH & TỔNG HỢP
         // ============================================================
         Rectangle {
             Layout.fillHeight: true
             Layout.preferredWidth: parent.width * 0.35
-            color: "white"
-            radius: 10
-            border.color: "#DDD"
-            border.width: 1
+            color: "white"; radius: 10; border.color: "#DDD"; border.width: 1
 
             ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: 20
-                spacing: 15
+                anchors.fill: parent; anchors.margins: 20; spacing: 15
 
-                Text {
-                    text: "Cấu hình phòng"
-                    font.pixelSize: 20
-                    font.bold: true
-                    color: "#2E3A59"
-                }
+                Text { text: "Cấu hình phòng"; font.pixelSize: 20; font.bold: true; color: "#2E3A59" }
 
-                // --- Settings ---
                 GroupBox {
-                    title: "Thiết lập chung"
-                    Layout.fillWidth: true
+                    title: "Thiết lập chung"; Layout.fillWidth: true
                     ColumnLayout {
-                        width: parent.width
-                        spacing: 10
-
+                        width: parent.width; spacing: 10
                         RowLayout {
                             Text { text: "Chế độ:"; font.bold: true }
-                            ComboBox {
-                                id: typeCombo
-                                Layout.fillWidth: true
-                                model: ["Công khai (Public)", "Riêng tư (Private)"]
-                            }
+                            ComboBox { id: typeCombo; Layout.fillWidth: true; model: ["Công khai (Public)", "Riêng tư (Private)"] }
                         }
-
                         RowLayout {
                             Text { text: "Thời gian:"; font.bold: true }
-                            TextField {
-                                id: inputTotalTime
-                                Layout.fillWidth: true
-                                placeholderText: "Phút"
-                                inputMethodHints: Qt.ImhDigitsOnly
-                                selectByMouse: true
-                            }
+                            TextField { id: inputTotalTime; Layout.fillWidth: true; placeholderText: "Phút"; inputMethodHints: Qt.ImhDigitsOnly; selectByMouse: true }
                         }
                     }
                 }
 
-                // --- Summary List ---
-                Text {
-                    text: "Tổng quan câu hỏi"
-                    font.pixelSize: 18
-                    font.bold: true
-                    color: "#2E3A59"
-                    Layout.topMargin: 10
-                }
+                Text { text: "Câu hỏi đã chọn"; font.pixelSize: 18; font.bold: true; color: "#2E3A59"; Layout.topMargin: 10 }
 
                 ListView {
                     id: summaryListView
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    // Dùng visual model hoặc hiển thị kết hợp
-                    model: selectedTopicsModel 
-                    spacing: 5
-
-                    header: Rectangle {
-                        width: summaryListView.width
-                        height: 30
-                        color: "transparent"
-                        visible: customQuestionsModel.count > 0
-                        RowLayout {
-                            anchors.fill: parent
-                            Text { text: "Câu hỏi tự soạn:"; font.bold: true; color: "#E65100" }
-                            Text { text: customQuestionsModel.count + " câu"; color: "#E65100" }
-                        }
-                    }
-
+                    Layout.fillWidth: true; Layout.fillHeight: true; clip: true
+                    model: selectedTopicsModel; spacing: 5
                     delegate: Rectangle {
-                        width: summaryListView.width
-                        height: 40
-                        color: "#E3F2FD"
-                        radius: 5
-                        border.color: "#90CAF9"
-
+                        width: summaryListView.width; height: 40; color: "#E3F2FD"; radius: 5; border.color: "#90CAF9"
                         RowLayout {
-                            anchors.fill: parent
-                            anchors.margins: 10
-                            Text {
-                                text: model.name
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                                font.bold: true
+                            anchors.fill: parent; anchors.margins: 10
+                            Text { 
+                                text: model.name; Layout.fillWidth: true; elide: Text.ElideRight; font.bold: true 
                             }
-                            Text {
-                                text: "x" + model.selectedCount
-                                color: "#1E88E5"
-                                font.bold: true
+                            
+                                Text {
+                                    text: "Chi tiết"
+                                    visible: model.mode === "M"
+                                    font.pixelSize: 11; font.underline: true; color: "#1565C0"
+                                    MouseArea {
+                                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            manualSelectPopup.topicId = model.id
+                                            manualSelectPopup.topicName = model.name
+                                            backEnd.list_questions(model.id) // Load danh sách câu hỏi
+                                            manualSelectPopup.open()
+                                        }
+                                    }
+                                }
+
+                            Text { 
+                                text: (model.mode === "R" ? "[Random] " : "[Manual] ") + model.count + " câu"
+                                color: "#1E88E5"; font.bold: true 
                             }
                         }
                     }
+                    Text { anchors.centerIn: parent; text: "Chưa chọn câu hỏi nào"; visible: selectedTopicsModel.count === 0; color: "#999"; font.italic: true }
                 }
 
-                // --- Action Buttons ---
                 MenuButton {
-                    text: "Tạo phòng"
-                    Layout.fillWidth: true
+                    text: "Tạo phòng"; Layout.fillWidth: true
                     onClick: {
-                        if (inputTotalTime.text === "") {
-                            notifyErrPopup.popMessage = "Vui lòng nhập thời gian"
-                            notifyErrPopup.open()
-                            return
-                        }
-                        
-                        var totalQuestions = 0
-                        var selectionStr = ""
-                        
-                        // 1. Gom Topic
+                        if (inputTotalTime.text === "") { notifyErrPopup.popMessage = "Vui lòng nhập thời gian"; notifyErrPopup.open(); return }
+                        var totalQuestions = 0; var selectionStr = ""
                         for (var i = 0; i < allTopicsModel.count; i++) {
-                            var item = allTopicsModel.get(i)
-                            if (item.selectedCount > 0) {
-                                if (selectionStr !== "") selectionStr += ","
-                                selectionStr += item.id + ":" + item.selectedCount
-                                totalQuestions += item.selectedCount
+                            var item = allTopicsModel.get(i); var mode = selectionModes[item.id] || ""
+                            if (mode === "R") {
+                                var count = randomCounts[item.id] || 0
+                                if (count > 0) {
+                                    if (selectionStr !== "") selectionStr += ","
+                                    selectionStr += item.id + ":R:" + count; totalQuestions += count
+                                }
+                            } else if (mode === "M") {
+                                var list = manualSelections[item.id] || []
+                                if (list.length > 0) {
+                                    if (selectionStr !== "") selectionStr += ","
+                                    selectionStr += item.id + ":M:" + list.join("-"); totalQuestions += list.length
+                                }
                             }
                         }
-                        
-                        // 2. Gom Custom Questions
-                        var customQStr = ""
-                        for (var j = 0; j < customQuestionsModel.count; j++) {
-                            var q = customQuestionsModel.get(j)
-                            if (customQStr !== "") customQStr += "###"
-                            // Format: Content|A|B|C|D|Correct
-                            customQStr += q.content + "|" + q.optA + "|" + q.optB + "|" + q.optC + "|" + q.optD + "|" + q.correct
-                            totalQuestions++
-                        }
-
-                        if (totalQuestions === 0) {
-                            notifyErrPopup.popMessage = "Vui lòng chọn hoặc tạo ít nhất 1 câu hỏi"
-                            notifyErrPopup.open()
-                            return
-                        }
-
+                        if (totalQuestions === 0) { notifyErrPopup.popMessage = "Vui lòng chọn ít nhất 1 câu hỏi"; notifyErrPopup.open(); return }
                         var isPublicStr = (typeCombo.currentIndex === 0) ? "1" : "0"
-                        var totalTime = parseInt(inputTotalTime.text)
-
-                        waitPopup.popMessage = "Đang tạo phòng..."
-                        waitPopup.open()
-                        
-                        // Gửi cả customQStr sang Backend (cần update backend để nhận tham số này)
-                        // Hiện tại gửi tạm nối vào 1 chuỗi hoặc cần update hàm C++
-                        // Tạm thời gọi hàm cũ, logic backend cần update sau
-                        act = "new_room"
-                        backEnd.new_room_with_custom(isPublicStr, selectionStr, customQStr, totalTime)
+                        waitPopup.popMessage = "Đang tạo phòng..."; waitPopup.open()
+                        backEnd.new_room(isPublicStr, selectionStr, parseInt(inputTotalTime.text))
                     }
                 }
-                
-                MenuButton {
-                    text: "Quay lại"
-                    Layout.fillWidth: true
-                    buttonColor: "#757575"
-                    onClick: stackView.pop()
-                }
+                MenuButton { text: "Quay lại"; Layout.fillWidth: true; buttonColor: "#757575"; onClick: stackView.pop() }
             }
         }
 
         // ============================================================
-        // CỘT PHẢI: TAB LAYOUT
+        // CỘT PHẢI: DANH SÁCH TOPIC
         // ============================================================
         Rectangle {
-            Layout.fillHeight: true
-            Layout.fillWidth: true
-            color: "white"
-            radius: 10
-            border.color: "#DDD"
-            border.width: 1
-            clip: true
+            Layout.fillHeight: true; Layout.fillWidth: true; color: "white"; radius: 10; border.color: "#DDD"; border.width: 1
 
             ColumnLayout {
-                anchors.fill: parent
-                spacing: 0
-
-                TabBar {
-                    id: rightTabBar
-                    Layout.fillWidth: true
+                anchors.fill: parent; anchors.margins: 20; spacing: 15
+                RowLayout {
+                    Layout.fillWidth: true; spacing: 10
                     
-                    TabButton { text: "Chọn từ chủ đề" }
-                    TabButton { text: "Tự soạn câu hỏi" }
-                }
-
-                StackLayout {
-                    currentIndex: rightTabBar.currentIndex
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    
-                    // --- TAB 1: EXISTING TOPICS ---
-                    Item {
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 15
-                            spacing: 10
-
-                            // Search
-                            TextField {
-                                id: searchInput
-                                Layout.fillWidth: true
-                                placeholderText: "Tìm kiếm chủ đề..."
-                                font.pixelSize: 16
-                                selectByMouse: true
-                                onTextChanged: filterTopics(text)
-                            }
-
-                            // List
-                            ListView {
-                                id: topicListView
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                clip: true
-                                model: filteredTopicsModel
-                                spacing: 8
-
-                                delegate: Rectangle {
-                                    width: topicListView.width
-                                    height: 60
-                                    color: "white"
-                                    border.color: "#EEE"
-                                    border.width: 1
-                                    radius: 5
-
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.margins: 10
-                                        spacing: 15
-
-                                        Column {
-                                            Layout.fillWidth: true
-                                            Text { 
-                                                text: model.name; font.bold: true; font.pixelSize: 16; color: "#333"
-                                            }
-                                            Text { 
-                                                text: "Tổng: " + model.questionCount + " câu"; font.pixelSize: 12; color: "#888"
-                                            }
-                                        }
-
-                                        SpinBox {
-                                            from: 0; to: model.questionCount
-                                            value: model.selectedCount
-                                            editable: true
-                                            Layout.preferredWidth: 120
-                                            onValueModified: {
-                                                for(var i=0; i<allTopicsModel.count; i++) {
-                                                    if (allTopicsModel.get(i).id === model.id) {
-                                                        allTopicsModel.setProperty(i, "selectedCount", value)
-                                                        break
-                                                    }
-                                                }
-                                                updateSelectedTopics()
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                    ComboBox {
+                        model: ["Tất cả", "Chủ đề của tôi"]
+                        Layout.preferredWidth: 150
+                        onCurrentIndexChanged: {
+                            currentFilterMode = currentIndex
+                            filterTopics(searchInput.text)
                         }
                     }
 
-                    // --- TAB 2: CUSTOM QUESTIONS ---
-                    Item {
-                        ScrollView {
-                            anchors.fill: parent
-                            contentWidth: availableWidth
-                            
-                            ColumnLayout {
-                                width: parent.width
-                                spacing: 15
-                                anchors.margins: 15
+                    TextField { id: searchInput; Layout.fillWidth: true; placeholderText: "Tìm kiếm chủ đề..."; font.pixelSize: 16; onTextChanged: filterTopics(text) }
+                    Button { text: "+ Tạo Topic Mới"; highlighted: true; onClicked: stackView.push("CreateTopicPage.qml", { "backEnd": backEnd }) }
+                }
 
-                                Text {
-                                    text: "Nhập thông tin câu hỏi mới"
-                                    font.bold: true
-                                    font.pixelSize: 16
-                                    color: "#333"
-                                    Layout.topMargin: 15
-                                    Layout.leftMargin: 15
-                                }
-
-                                // Content Input
-                                TextArea {
-                                    id: newQContent
-                                    placeholderText: "Nhập nội dung câu hỏi..."
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 80
-                                    Layout.margins: 15
-                                    background: Rectangle { border.color: "#ccc"; radius: 5 }
-                                }
-
-                                GridLayout {
-                                    columns: 2
-                                    Layout.fillWidth: true
-                                    Layout.margins: 15
-                                    columnSpacing: 10
-                                    rowSpacing: 10
-
-                                    TextField { id: optA; placeholderText: "Đáp án A"; Layout.fillWidth: true }
-                                    TextField { id: optB; placeholderText: "Đáp án B"; Layout.fillWidth: true }
-                                    TextField { id: optC; placeholderText: "Đáp án C"; Layout.fillWidth: true }
-                                    TextField { id: optD; placeholderText: "Đáp án D"; Layout.fillWidth: true }
-                                }
-
+                ListView {
+                    id: topicListView
+                    Layout.fillWidth: true; Layout.fillHeight: true; clip: true; model: filteredTopicsModel; spacing: 10
+                    delegate: Rectangle {
+                        width: topicListView.width; height: 70; color: "white"; border.color: "#EEE"; radius: 5
+                        RowLayout {
+                            anchors.fill: parent; anchors.margins: 10; spacing: 15
+                            Column {
+                                Layout.fillWidth: true
+                                Text { text: model.name; font.bold: true; font.pixelSize: 16; color: "#333" }
                                 RowLayout {
-                                    Layout.margins: 15
-                                    Text { text: "Đáp án đúng:"; font.pixelSize: 16 }
-                                    ComboBox {
-                                        id: correctCombo
-                                        model: ["A", "B", "C", "D"]
-                                        Layout.preferredWidth: 100
+                                    spacing: 8
+                                    Text { text: "Có " + model.questionCount + " câu"; font.pixelSize: 12; color: "#888" }
+                                    Text {
+                                        text: model.isOwner ? "[Của bạn]" : "[" + model.ownerName + "]"
+                                        font.pixelSize: 12; font.bold: true
+                                        color: (model.ownerName === "admin") ? "gray" : (!model.isOwner ? "blue" : (model.isPublic ? "green" : "red"))
                                     }
-                                    Item { Layout.fillWidth: true } // Spacer
-                                    Button {
-                                        text: "Thêm vào danh sách"
-                                        highlighted: true
-                                        onClicked: {
-                                            if (newQContent.text === "" || optA.text === "" || optB.text === "" || optC.text === "" || optD.text === "") {
-                                                notifyErrPopup.popMessage = "Vui lòng nhập đủ thông tin"
-                                                notifyErrPopup.open()
-                                                return
-                                            }
-                                            
-                                            customQuestionsModel.append({
-                                                "content": newQContent.text,
-                                                "optA": optA.text,
-                                                "optB": optB.text,
-                                                "optC": optC.text,
-                                                "optD": optD.text,
-                                                "correct": correctCombo.currentText
-                                            })
-
-                                            // Clear inputs
-                                            newQContent.text = ""
-                                            optA.text = ""
-                                            optB.text = ""
-                                            optC.text = ""
-                                            optD.text = ""
-                                            correctCombo.currentIndex = 0
+                                    Text {
+                                        text: "Xem câu hỏi"; font.pixelSize: 12; font.bold: true; color: "#3A86FF"
+                                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                            onClicked: { backEnd.list_questions(model.id); stackView.push("TopicQuestions.qml", { "backEnd": backEnd, "topicId": model.id, "topicName": model.name, "isTopicOwner": (model.isOwner === 1) }) }
                                         }
                                     }
                                 }
+                            }
 
-                                Rectangle { height: 1; Layout.fillWidth: true; color: "#DDD"; Layout.margins: 15 }
-
-                                Text {
-                                    text: "Danh sách tự soạn (" + customQuestionsModel.count + ")"
-                                    font.bold: true
-                                    Layout.margins: 15
+                            // 2 NÚT CHỌN
+                            RowLayout {
+                                spacing: 10
+                                Button {
+                                    text: "Ngẫu nhiên"
+                                    palette.buttonText: (selectionModes[model.id] === "R") ? "white" : "black"
+                                    background: Rectangle { color: (selectionModes[model.id] === "R") ? "#2E7D32" : "#E0E0E0"; radius: 5 }
+                                    onClicked: {
+                                        randomPopup.topicId = model.id
+                                        randomPopup.topicName = model.name
+                                        randomPopup.maxCount = model.questionCount
+                                        randomPopup.currentValue = randomCounts[model.id] || 0
+                                        randomPopup.open()
+                                    }
                                 }
-
-                                ListView {
-                                    id: customListView
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 200
-                                    Layout.margins: 15
-                                    clip: true
-                                    model: customQuestionsModel
-                                    spacing: 5
-                                    
-                                    delegate: Rectangle {
-                                        width: customListView.width
-                                        height: 50
-                                        color: "#FFF3E0"
-                                        radius: 5
-                                        border.color: "#FFCC80"
-
-                                        RowLayout {
-                                            anchors.fill: parent
-                                            anchors.margins: 10
-                                            Text {
-                                                text: (index + 1) + ". " + model.content
-                                                Layout.fillWidth: true
-                                                elide: Text.ElideRight
-                                            }
-                                            Text {
-                                                text: "[" + model.correct + "]"
-                                                font.bold: true
-                                                color: "red"
-                                            }
-                                            Button {
-                                                text: "X"
-                                                flat: true
-                                                Layout.preferredWidth: 30
-                                                onClicked: customQuestionsModel.remove(index)
-                                            }
-                                        }
+                                Button {
+                                    text: "Tự chọn"
+                                    palette.buttonText: (selectionModes[model.id] === "M") ? "white" : "black"
+                                    background: Rectangle { color: (selectionModes[model.id] === "M") ? "#1565C0" : "#E0E0E0"; radius: 5 }
+                                    onClicked: {
+                                        manualSelectPopup.topicId = model.id
+                                        manualSelectPopup.topicName = model.name
+                                        backEnd.list_questions(model.id)
+                                        manualSelectPopup.open()
                                     }
                                 }
                             }
@@ -478,55 +289,81 @@ Page {
         }
     }
 
-    // Popup Detail (Giữ nguyên)
+    // POPUP NGẪU NHIÊN
     Popup {
-        id: detailPopup
-        width: 600
-        height: 400
-        anchors.centerIn: parent
-        modal: true
-        focus: true
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        
-        property string topicName: ""
+        id: randomPopup
         property string topicId: ""
-
-        background: Rectangle {
-            color: "white"
-            radius: 10
-            border.color: "#ccc"
-        }
-
+        property string topicName: ""
+        property int maxCount: 0
+        property int currentValue: 0
+        width: 300; height: 200; anchors.centerIn: parent; modal: true; focus: true
+        background: Rectangle { radius: 10; border.color: "#2E7D32" }
         ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: 20
-            spacing: 20
-
-            Text {
-                text: "Chi tiết chủ đề: " + detailPopup.topicName
-                font.bold: true
-                font.pixelSize: 20
-                Layout.alignment: Qt.AlignHCenter
-            }
-
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                color: "#F9F9F9"
-                border.color: "#EEE"
-                
-                Text {
-                    anchors.centerIn: parent
-                    text: "Topic ID: " + detailPopup.topicId
-                    horizontalAlignment: Text.AlignHCenter
-                    color: "#888"
+            anchors.fill: parent; anchors.margins: 20; spacing: 15
+            Text { text: "Số lượng ngẫu nhiên"; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+            SpinBox { id: spinRand; from: 0; to: randomPopup.maxCount; value: randomPopup.currentValue; editable: true; Layout.fillWidth: true }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 10
+                Button { text: "Hủy"; Layout.fillWidth: true; onClicked: randomPopup.close() }
+                Button { 
+                    text: "Xác nhận"; highlighted: true; Layout.fillWidth: true
+                    onClicked: {
+                        var tId = randomPopup.topicId
+                        selectionModes[tId] = "R"
+                        randomCounts[tId] = spinRand.value
+                        manualSelections[tId] = [] // Xóa manual nếu chọn random
+                        updateSelectedTopics()
+                        randomPopup.close()
+                    }
                 }
             }
+        }
+    }
 
+    // POPUP TỰ CHỌN
+    Popup {
+        id: manualSelectPopup
+        property string topicId: ""
+        property string topicName: ""
+        width: 800; height: 600; anchors.centerIn: parent; modal: true; focus: true
+        background: Rectangle { radius: 10; border.color: "#1565C0" }
+        ColumnLayout {
+            anchors.fill: parent; anchors.margins: 20; spacing: 10
+            Text { text: "Chọn câu hỏi: " + manualSelectPopup.topicName; font.bold: true; font.pixelSize: 18; Layout.alignment: Qt.AlignHCenter }
+            ListView {
+                id: popupListView; Layout.fillWidth: true; Layout.fillHeight: true; clip: true; model: tempQuestionModel; spacing: 5
+                delegate: Rectangle {
+                    width: popupListView.width; height: 50; color: model.checked ? "#E3F2FD" : "#FFF"; border.color: "#EEE"; radius: 5
+                    RowLayout {
+                        anchors.fill: parent; anchors.margins: 10
+                        CheckBox {
+                            checked: model.checked
+                            onCheckedChanged: {
+                                model.checked = checked
+                                var tId = manualSelectPopup.topicId
+                                var list = manualSelections[tId] || []
+                                if (checked) { if (list.indexOf(model.id) === -1) list.push(model.id) }
+                                else { var idx = list.indexOf(model.id); if (idx !== -1) list.splice(idx, 1) }
+                                manualSelections[tId] = list
+                            }
+                        }
+                        Text { text: model.content; elide: Text.ElideRight; Layout.fillWidth: true }
+                    }
+                }
+            }
             Button {
-                text: "Đóng"
-                Layout.alignment: Qt.AlignHCenter
-                onClicked: detailPopup.close()
+                text: "Hoàn tất"; Layout.alignment: Qt.AlignHCenter; highlighted: true
+                onClicked: {
+                    var tId = manualSelectPopup.topicId
+                    if ((manualSelections[tId] || []).length > 0) {
+                        selectionModes[tId] = "M"
+                        randomCounts[tId] = 0 // Xóa random nếu chọn manual
+                    } else {
+                        selectionModes[tId] = "" // Reset nếu không chọn câu nào
+                    }
+                    updateSelectedTopics()
+                    manualSelectPopup.close()
+                }
             }
         }
     }
