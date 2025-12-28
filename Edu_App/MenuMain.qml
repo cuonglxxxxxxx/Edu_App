@@ -53,6 +53,14 @@ Page {
         }
 
         MenuButton {
+            id: myTopicsButton
+            text: "My Topics"
+            width: 400
+
+            onClicked: btn3Click()
+        }
+
+        MenuButton {
             id: logOutButton
             text: "Log Out"
             width: 400
@@ -74,6 +82,11 @@ Page {
         // Kiểm tra xem file JoinRoomPage.qml có tồn tại chưa
         console.log("Chuyen sang trang Join Room");
         stackView.push("Joinroompage.qml", { "backEnd": backEnd })
+    }
+
+    function btn3Click() {
+        backEnd.list_topics()
+        stackView.push("ListTopics.qml", { "backEnd": backEnd })
     }
 
     function btn4Click() {

@@ -59,6 +59,26 @@ enum msg_type
   RESUME_TEST_SUCCESS,
   RESUME_TEST_FAILED,
   TIME_REMAIN,
+  CREATE_TOPIC,
+  CREATE_TOPIC_SUCCESS,
+  CREATE_TOPIC_FAILED,
+  ADD_QUESTION,
+  ADD_QUESTION_SUCCESS,
+  ADD_QUESTION_FAILED,
+  LIST_TOPICS,
+  LIST_QUESTIONS,
+  EDIT_TOPIC,
+  EDIT_TOPIC_SUCCESS,
+  EDIT_TOPIC_FAILED,
+  DELETE_TOPIC,
+  DELETE_TOPIC_SUCCESS,
+  DELETE_TOPIC_FAILED,
+  DELETE_QUESTION,
+  DELETE_QUESTION_SUCCESS,
+  DELETE_QUESTION_FAILED,
+  EDIT_QUESTION,
+  EDIT_QUESTION_SUCCESS,
+  EDIT_QUESTION_FAILED,
 };
 
 enum login_status
@@ -88,13 +108,13 @@ Client *head_client = NULL;
 typedef struct _question
 {
     int id;                      // ID trong DB
+    int topic_id;                // ID cua topic
     char content[512];           // Nội dung câu hỏi
     char optionA[256];
     char optionB[256];
     char optionC[256];
     char optionD[256];
     char correct;                // A, B, C, hoặc D
-    int difficulty;              // 0: easy, 1: medium, 2: hard
 } Question;
 
 typedef struct _room
@@ -127,7 +147,7 @@ Question get_question_by_room_and_order(int room_id, int question_order);
 char* generate_room_code();
 int create_room_in_db(int owner_id, bool is_public, int total_time, int num_questions, char *room_code);
 int save_room_questions_to_db(int room_id, int *question_ids, int num_questions);
-int* get_random_question_ids(int num_questions);
+int* get_random_question_ids_from_topics(char *topic_selection, int *total_count);
 Room get_room_from_db(int room_id);
 Room get_room_by_code(char *room_code);
 int can_user_join_room(int room_id, int user_id);
@@ -146,6 +166,14 @@ int get_time_remaining(int session_id);
 int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE]);
 int handle_join_room_request(int conn_fd, char msg_data[BUFF_SIZE]);
 int handle_list_room_request(int conn_fd);
+int handle_list_topics_request(int conn_fd);
+int handle_list_questions_request(int conn_fd, char msg_data[BUFF_SIZE]);
+int handle_create_topic_request(int conn_fd, char msg_data[BUFF_SIZE]);
+int handle_add_question_request(int conn_fd, char msg_data[BUFF_SIZE]);
+int handle_edit_topic_request(int conn_fd, char msg_data[BUFF_SIZE]);
+int handle_delete_topic_request(int conn_fd, char msg_data[BUFF_SIZE]);
+int handle_delete_question_request(int conn_fd, char msg_data[BUFF_SIZE]);
+int handle_edit_question_request(int conn_fd, char msg_data[BUFF_SIZE]);
 int handle_room_status_request(int conn_fd, char msg_data[BUFF_SIZE]);
 int handle_time_remain_request(int conn_fd, char msg_data[BUFF_SIZE]);
 int handle_test_request(int conn_fd, char msg_data[BUFF_SIZE],int isResume);
@@ -272,7 +300,7 @@ Question get_question_by_room_and_order(int room_id, int question_order)
     memset(&q, 0, sizeof(Question));
     
     sprintf(query,
-        "SELECT q.id, q.content, q.optionA, q.optionB, q.optionC, q.optionD, q.correct, q.difficulty "
+        "SELECT q.id, q.content, q.optionA, q.optionB, q.optionC, q.optionD, q.correct, q.topic_id "
         "FROM questions q "
         "JOIN room_questions rq ON q.id = rq.question_id "
         "WHERE rq.room_id = %d AND rq.question_order = %d",
@@ -290,13 +318,7 @@ Question get_question_by_room_and_order(int room_id, int question_order)
         strncpy(q.optionC, row[4], sizeof(q.optionC) - 1);
         strncpy(q.optionD, row[5], sizeof(q.optionD) - 1);
         q.correct = row[6][0];
-        
-        if (strcmp(row[7], "easy") == 0)
-            q.difficulty = 0;
-        else if (strcmp(row[7], "medium") == 0)
-            q.difficulty = 1;
-        else
-            q.difficulty = 2;
+        q.topic_id = atoi(row[7]);
     }
     
     if (res) mysql_free_result(res);
@@ -342,25 +364,61 @@ int save_room_questions_to_db(int room_id, int *question_ids, int num_questions)
     return 1;
 }
 
-int* get_random_question_ids(int num_questions)
+int* get_random_question_ids_from_topics(char *topic_selection, int *total_count)
 {
+    // Format: "topic_id:R:count" OR "topic_id:M:id1-id2-id3"
     MYSQL_RES *res;
     MYSQL_ROW row;
-    char query[256];
-    int *ids = malloc(num_questions * sizeof(int));
+    char query[1024];
+    int *all_ids = malloc(MAX_QUESTION * sizeof(int));
+    *total_count = 0;
+
+    char *temp_selection = strdup(topic_selection);
+    char *saveptr1; // Cho vòng lặp ngoài (,)
+    char *token = strtok_r(temp_selection, ",", &saveptr1);
     
-    sprintf(query, "SELECT id FROM questions ORDER BY RAND() LIMIT %d", num_questions);
-    execute_query(query);
-    res = mysql_store_result(conn);
-    
-    int i = 0;
-    while ((row = mysql_fetch_row(res)) != NULL && i < num_questions)
+    while (token != NULL && *total_count < MAX_QUESTION)
     {
-        ids[i++] = atoi(row[0]);
+        int topic_id;
+        char type;
+        char data[256];
+
+        if (sscanf(token, "%d:%c:%s", &topic_id, &type, data) == 3) {
+            if (type == 'R') {
+                int count = atoi(data);
+                sprintf(query, "SELECT id FROM questions WHERE topic_id = %d ORDER BY RAND() LIMIT %d", topic_id, count);
+                execute_query(query);
+                res = mysql_store_result(conn);
+                while ((row = mysql_fetch_row(res)) != NULL && *total_count < MAX_QUESTION) {
+                    all_ids[(*total_count)++] = atoi(row[0]);
+                }
+                mysql_free_result(res);
+            } else if (type == 'M') {
+                char *saveptr2; // Cho vòng lặp trong (-)
+                char *id_token = strtok_r(data, "-", &saveptr2);
+                while (id_token != NULL && *total_count < MAX_QUESTION) {
+                    all_ids[(*total_count)++] = atoi(id_token);
+                    id_token = strtok_r(NULL, "-", &saveptr2);
+                }
+            }
+        } 
+        else {
+            // Fallback cũ: ID:Count
+            int count;
+            if (sscanf(token, "%d:%d", &topic_id, &count) == 2) {
+                sprintf(query, "SELECT id FROM questions WHERE topic_id = %d ORDER BY RAND() LIMIT %d", topic_id, count);
+                execute_query(query);
+                res = mysql_store_result(conn);
+                while ((row = mysql_fetch_row(res)) != NULL && *total_count < MAX_QUESTION) {
+                    all_ids[(*total_count)++] = atoi(row[0]);
+                }
+                mysql_free_result(res);
+            }
+        }
+        token = strtok_r(NULL, ",", &saveptr1);
     }
-    
-    mysql_free_result(res);
-    return ids;
+    free(temp_selection);
+    return all_ids;
 }
 
 Room get_room_from_db(int room_id)
@@ -524,11 +582,22 @@ int save_user_answer(int session_id, int question_order, char user_answer, int i
 
 int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
 {
+    // Protocol: is_public|total_time_minute|topic_selection
     Message msg;
-    bool is_public = atoi(strtok(msg_data, " "));
-    int number_of_questions = atoi(strtok(NULL, " "));
-    int total_time_minute = atoi(strtok(NULL, " "));
-    int total_time = total_time_minute * 60;
+    char *saveptr;
+    char *token_pub = strtok_r(msg_data, "|", &saveptr);
+    char *token_time = strtok_r(NULL, "|", &saveptr);
+    char *topic_selection = strtok_r(NULL, "|", &saveptr);
+
+    if (!token_pub || !token_time || !topic_selection) {
+        msg.type = NEW_ROOM_FAILED;
+        strcpy(msg.value, "INVALID_FORMAT");
+        send(conn_fd, &msg, sizeof(msg), 0);
+        return NEW_ROOM_FAILED;
+    }
+
+    bool is_public = atoi(token_pub);
+    int total_time = atoi(token_time) * 60;
     
     Client *cli = find_client(conn_fd);
     if (cli == NULL || cli->login_status != AUTH)
@@ -542,21 +611,23 @@ int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
     pthread_mutex_lock(&mutex);
     
     int user_id = get_user_id_by_username(cli->login_account);
-    if (user_id == 0)
-    {
+    
+    int total_questions = 0;
+    int *question_ids = get_random_question_ids_from_topics(topic_selection, &total_questions);
+    
+    if (total_questions == 0) {
         pthread_mutex_unlock(&mutex);
+        free(question_ids);
         msg.type = NEW_ROOM_FAILED;
-        strcpy(msg.value, "USER_NOT_FOUND");
+        strcpy(msg.value, "NO_QUESTIONS_FOUND");
         send(conn_fd, &msg, sizeof(msg), 0);
         return NEW_ROOM_FAILED;
     }
-    
+
     char *room_code = generate_room_code();
+    int room_id = create_room_in_db(user_id, is_public, total_time, total_questions, room_code);
     
-    int room_id = create_room_in_db(user_id, is_public, total_time, number_of_questions, room_code);
-    
-    int *question_ids = get_random_question_ids(number_of_questions);
-    save_room_questions_to_db(room_id, question_ids, number_of_questions);
+    save_room_questions_to_db(room_id, question_ids, total_questions);
     free(question_ids);
     
     cli->room_id = room_id;
@@ -971,6 +1042,458 @@ int handle_do_test(Message msg, int conn_fd, Question *question, int id, int tot
   return 1;
 }
 
+int handle_list_topics_request(int conn_fd)
+{
+    Message msg;
+    MYSQL_RES *res;
+    MYSQL_ROW row;
+    char query[1024];
+    int offset = 0;
+    
+    Client *cli = find_client(conn_fd);
+    if (cli == NULL || cli->login_status != AUTH)
+    {
+        msg.type = LIST_TOPICS;
+        strcpy(msg.value, "0\n");
+        msg.length = strlen(msg.value);
+        send(conn_fd, &msg, sizeof(Message), 0);
+        return LIST_TOPICS;
+    }
+    
+    pthread_mutex_lock(&mutex);
+    
+    int user_id = get_user_id_by_username(cli->login_account);
+    memset(msg.value, 0, sizeof(msg.value));
+    
+    sprintf(query, 
+        "SELECT t.id, t.name, t.owner_id, t.is_public, COUNT(q.id) as question_count, u.username "
+        "FROM topics t "
+        "LEFT JOIN questions q ON t.id = q.topic_id "
+        "JOIN users u ON t.owner_id = u.id "
+        "WHERE t.is_public = 1 OR t.owner_id = %d "
+        "GROUP BY t.id, t.name, t.owner_id, t.is_public, u.username", 
+        user_id);
+        
+    execute_query(query);
+    res = mysql_store_result(conn);
+    
+    int total_topics = mysql_num_rows(res);
+    
+    offset = snprintf(msg.value, BUFF_SIZE, "%d\n", total_topics);
+    
+    while ((row = mysql_fetch_row(res)) != NULL && offset < BUFF_SIZE - 1)
+    {
+        int is_owner = (atoi(row[2]) == user_id) ? 1 : 0;
+        int written = snprintf(
+            msg.value + offset,
+            BUFF_SIZE - offset,
+            "%s|%s|%d|%s|%s|%s\n", // id|name|is_owner|is_public|count|owner_name
+            row[0], row[1], is_owner, row[3], row[4], row[5]);
+        
+        if (written < 0 || written >= BUFF_SIZE - offset)
+            break;
+        
+        offset += written;
+    }
+    
+    mysql_free_result(res);
+    pthread_mutex_unlock(&mutex);
+    
+    msg.type = LIST_TOPICS;
+    sprintf(msg.data_type, "string");
+    msg.length = strlen(msg.value);
+    
+    send(conn_fd, &msg, sizeof(Message), 0);
+    printf("[%d]: Listed topics\n", conn_fd);
+    return LIST_TOPICS;
+}
+
+int handle_list_questions_request(int conn_fd, char msg_data[BUFF_SIZE])
+{
+    Message msg;
+    MYSQL_RES *res;
+    MYSQL_ROW row;
+    char query[2048]; // Tăng buffer cho nội dung câu hỏi
+    int offset = 0;
+    int topic_id = atoi(msg_data);
+    
+    Client *cli = find_client(conn_fd);
+    if (cli == NULL || cli->login_status != AUTH)
+    {
+        msg.type = LIST_QUESTIONS;
+        strcpy(msg.value, "0\n");
+        msg.length = strlen(msg.value);
+        send(conn_fd, &msg, sizeof(Message), 0);
+        return LIST_QUESTIONS;
+    }
+    
+    pthread_mutex_lock(&mutex);
+    
+    memset(msg.value, 0, sizeof(msg.value));
+    
+    sprintf(query, 
+        "SELECT id, content, optionA, optionB, optionC, optionD, correct "
+        "FROM questions WHERE topic_id = %d", 
+        topic_id);
+        
+    execute_query(query);
+    res = mysql_store_result(conn);
+    
+    int total_questions = mysql_num_rows(res);
+    
+    offset = snprintf(msg.value, BUFF_SIZE, "%d\n", total_questions);
+    
+    while ((row = mysql_fetch_row(res)) != NULL && offset < BUFF_SIZE - 1)
+    {
+        int written = snprintf(
+            msg.value + offset,
+            BUFF_SIZE - offset,
+            "%s|%s|%s|%s|%s|%s|%s\n", // id|content|A|B|C|D|Correct
+            row[0], row[1], row[2], row[3], row[4], row[5], row[6]);
+        
+        if (written < 0 || written >= BUFF_SIZE - offset)
+            break;
+        
+        offset += written;
+    }
+    
+    mysql_free_result(res);
+    pthread_mutex_unlock(&mutex);
+    
+    msg.type = LIST_QUESTIONS;
+    sprintf(msg.data_type, "string");
+    msg.length = strlen(msg.value);
+    
+    send(conn_fd, &msg, sizeof(Message), 0);
+    printf("[%d]: Listed questions for topic %d\n", conn_fd, topic_id);
+    return LIST_QUESTIONS;
+}
+
+int handle_create_topic_request(int conn_fd, char msg_data[BUFF_SIZE])
+{
+    // Format: TopicName|IsPublic (1 or 0)
+    Message msg;
+    char *saveptr;
+    char *name = strtok_r(msg_data, "|", &saveptr);
+    char *is_public_str = strtok_r(NULL, "|", &saveptr);
+    
+    if (!name || !is_public_str) {
+        msg.type = CREATE_TOPIC_FAILED;
+        strcpy(msg.value, "INVALID_FORMAT");
+        send(conn_fd, &msg, sizeof(msg), 0);
+        return CREATE_TOPIC_FAILED;
+    }
+    
+    int is_public = atoi(is_public_str);
+    Client *cli = find_client(conn_fd);
+    
+    pthread_mutex_lock(&mutex);
+    int user_id = get_user_id_by_username(cli->login_account);
+    
+    char query[512];
+    sprintf(query, "INSERT INTO topics (name, owner_id, is_public) VALUES ('%s', %d, %d)", 
+            name, user_id, is_public);
+            
+    if (mysql_query(conn, query)) {
+        pthread_mutex_unlock(&mutex);
+        msg.type = CREATE_TOPIC_FAILED;
+        strcpy(msg.value, "DB_ERROR");
+        send(conn_fd, &msg, sizeof(msg), 0);
+        return CREATE_TOPIC_FAILED;
+    }
+    
+    int new_topic_id = mysql_insert_id(conn);
+    pthread_mutex_unlock(&mutex);
+    
+    msg.type = CREATE_TOPIC_SUCCESS;
+    sprintf(msg.value, "%d", new_topic_id); // Return the new Topic ID
+    msg.length = strlen(msg.value);
+    send(conn_fd, &msg, sizeof(msg), 0);
+    
+    printf("[%d]: Created topic '%s' (ID: %d)\n", conn_fd, name, new_topic_id);
+    return CREATE_TOPIC_SUCCESS;
+}
+
+int handle_add_question_request(int conn_fd, char msg_data[BUFF_SIZE])
+{
+    // Format: TopicID|Content|OptA|OptB|OptC|OptD|Correct
+    Message msg;
+    char *saveptr;
+    
+    char *topic_id_str = strtok_r(msg_data, "|", &saveptr);
+    char *content = strtok_r(NULL, "|", &saveptr);
+    char *optA = strtok_r(NULL, "|", &saveptr);
+    char *optB = strtok_r(NULL, "|", &saveptr);
+    char *optC = strtok_r(NULL, "|", &saveptr);
+    char *optD = strtok_r(NULL, "|", &saveptr);
+    char *correct = strtok_r(NULL, "|", &saveptr);
+    
+    if (!topic_id_str || !content || !optA || !optB || !optC || !optD || !correct) {
+        msg.type = ADD_QUESTION_FAILED;
+        strcpy(msg.value, "INVALID_FORMAT");
+        send(conn_fd, &msg, sizeof(msg), 0);
+        return ADD_QUESTION_FAILED;
+    }
+
+    Client *cli = find_client(conn_fd);
+    
+    pthread_mutex_lock(&mutex);
+    
+    // Verify ownership
+    int user_id = get_user_id_by_username(cli->login_account);
+    int topic_id = atoi(topic_id_str);
+    
+    // Check if user owns the topic
+    char query_check[256];
+    sprintf(query_check, "SELECT id FROM topics WHERE id=%d AND owner_id=%d", topic_id, user_id);
+    execute_query(query_check);
+    MYSQL_RES *res = mysql_store_result(conn);
+    if (mysql_num_rows(res) == 0) {
+        mysql_free_result(res);
+        pthread_mutex_unlock(&mutex);
+        msg.type = ADD_QUESTION_FAILED;
+        strcpy(msg.value, "NOT_OWNER");
+        send(conn_fd, &msg, sizeof(msg), 0);
+        return ADD_QUESTION_FAILED;
+    }
+    mysql_free_result(res);
+
+    char query[2048]; // Increase buffer for content
+    sprintf(query, 
+        "INSERT INTO questions (topic_id, content, optionA, optionB, optionC, optionD, correct) "
+        "VALUES (%d, '%s', '%s', '%s', '%s', '%s', '%s')",
+        topic_id, content, optA, optB, optC, optD, correct);
+            
+    if (mysql_query(conn, query)) {
+        pthread_mutex_unlock(&mutex);
+        msg.type = ADD_QUESTION_FAILED;
+        strcpy(msg.value, "DB_ERROR");
+        send(conn_fd, &msg, sizeof(msg), 0);
+        return ADD_QUESTION_FAILED;
+    }
+    
+    pthread_mutex_unlock(&mutex);
+    
+    msg.type = ADD_QUESTION_SUCCESS;
+    strcpy(msg.value, "OK");
+    msg.length = strlen(msg.value);
+    send(conn_fd, &msg, sizeof(msg), 0);
+    
+    return ADD_QUESTION_SUCCESS;
+}
+
+int handle_edit_topic_request(int conn_fd, char msg_data[BUFF_SIZE])
+{
+    // Format: TopicID|NewName|IsPublic
+    Message msg;
+    char *saveptr;
+    char *id_str = strtok_r(msg_data, "|", &saveptr);
+    char *name = strtok_r(NULL, "|", &saveptr);
+    char *is_public_str = strtok_r(NULL, "|", &saveptr);
+
+    if (!id_str || !name || !is_public_str) {
+        msg.type = EDIT_TOPIC_FAILED;
+        strcpy(msg.value, "INVALID_FORMAT");
+        send(conn_fd, &msg, sizeof(msg), 0);
+        return EDIT_TOPIC_FAILED;
+    }
+
+    int topic_id = atoi(id_str);
+    int is_public = atoi(is_public_str);
+    Client *cli = find_client(conn_fd);
+    
+    pthread_mutex_lock(&mutex);
+    int user_id = get_user_id_by_username(cli->login_account);
+
+    // Check ownership
+    char query_check[256];
+    sprintf(query_check, "SELECT id FROM topics WHERE id=%d AND owner_id=%d", topic_id, user_id);
+    execute_query(query_check);
+    MYSQL_RES *res = mysql_store_result(conn);
+    if (mysql_num_rows(res) == 0) {
+        mysql_free_result(res);
+        pthread_mutex_unlock(&mutex);
+        msg.type = EDIT_TOPIC_FAILED;
+        strcpy(msg.value, "NOT_OWNER");
+        send(conn_fd, &msg, sizeof(msg), 0);
+        return EDIT_TOPIC_FAILED;
+    }
+    mysql_free_result(res);
+
+    char query[512];
+    sprintf(query, "UPDATE topics SET name='%s', is_public=%d WHERE id=%d", name, is_public, topic_id);
+    if (mysql_query(conn, query)) {
+        pthread_mutex_unlock(&mutex);
+        msg.type = EDIT_TOPIC_FAILED;
+        strcpy(msg.value, "DB_ERROR");
+        send(conn_fd, &msg, sizeof(msg), 0);
+        return EDIT_TOPIC_FAILED;
+    }
+    pthread_mutex_unlock(&mutex);
+
+    msg.type = EDIT_TOPIC_SUCCESS;
+    strcpy(msg.value, "OK");
+    msg.length = strlen(msg.value);
+    send(conn_fd, &msg, sizeof(msg), 0);
+    return EDIT_TOPIC_SUCCESS;
+}
+
+int handle_delete_topic_request(int conn_fd, char msg_data[BUFF_SIZE])
+{
+    // Format: TopicID
+    Message msg;
+    int topic_id = atoi(msg_data);
+    Client *cli = find_client(conn_fd);
+
+    pthread_mutex_lock(&mutex);
+    int user_id = get_user_id_by_username(cli->login_account);
+
+    // Check ownership
+    char query_check[256];
+    sprintf(query_check, "SELECT id FROM topics WHERE id=%d AND owner_id=%d", topic_id, user_id);
+    execute_query(query_check);
+    MYSQL_RES *res = mysql_store_result(conn);
+    if (mysql_num_rows(res) == 0) {
+        mysql_free_result(res);
+        pthread_mutex_unlock(&mutex);
+        msg.type = DELETE_TOPIC_FAILED;
+        strcpy(msg.value, "NOT_OWNER");
+        send(conn_fd, &msg, sizeof(msg), 0);
+        return DELETE_TOPIC_FAILED;
+    }
+    mysql_free_result(res);
+
+    // Delete topic
+    char query[256];
+    sprintf(query, "DELETE FROM topics WHERE id=%d", topic_id);
+    if (mysql_query(conn, query)) {
+        pthread_mutex_unlock(&mutex);
+        msg.type = DELETE_TOPIC_FAILED;
+        strcpy(msg.value, "DB_ERROR");
+        send(conn_fd, &msg, sizeof(msg), 0);
+        return DELETE_TOPIC_FAILED;
+    }
+    pthread_mutex_unlock(&mutex);
+
+    msg.type = DELETE_TOPIC_SUCCESS;
+    strcpy(msg.value, "OK");
+    msg.length = strlen(msg.value);
+    send(conn_fd, &msg, sizeof(msg), 0);
+    return DELETE_TOPIC_SUCCESS;
+}
+
+int handle_delete_question_request(int conn_fd, char msg_data[BUFF_SIZE])
+{
+    // Format: QuestionID
+    Message msg;
+    int question_id = atoi(msg_data);
+    Client *cli = find_client(conn_fd);
+
+    pthread_mutex_lock(&mutex);
+    int user_id = get_user_id_by_username(cli->login_account);
+
+    // Check ownership (via Topic)
+    char query_check[512];
+    sprintf(query_check, 
+        "SELECT q.id FROM questions q "
+        "JOIN topics t ON q.topic_id = t.id "
+        "WHERE q.id=%d AND t.owner_id=%d", question_id, user_id);
+    execute_query(query_check);
+    MYSQL_RES *res = mysql_store_result(conn);
+    if (mysql_num_rows(res) == 0) {
+        mysql_free_result(res);
+        pthread_mutex_unlock(&mutex);
+        msg.type = DELETE_QUESTION_FAILED;
+        strcpy(msg.value, "NOT_OWNER");
+        send(conn_fd, &msg, sizeof(msg), 0);
+        return DELETE_QUESTION_FAILED;
+    }
+    mysql_free_result(res);
+
+    char query[256];
+    sprintf(query, "DELETE FROM questions WHERE id=%d", question_id);
+    if (mysql_query(conn, query)) {
+        pthread_mutex_unlock(&mutex);
+        msg.type = DELETE_QUESTION_FAILED;
+        strcpy(msg.value, "DB_ERROR");
+        send(conn_fd, &msg, sizeof(msg), 0);
+        return DELETE_QUESTION_FAILED;
+    }
+    pthread_mutex_unlock(&mutex);
+
+    msg.type = DELETE_QUESTION_SUCCESS;
+    strcpy(msg.value, "OK");
+    msg.length = strlen(msg.value);
+    send(conn_fd, &msg, sizeof(msg), 0);
+    return DELETE_QUESTION_SUCCESS;
+}
+
+int handle_edit_question_request(int conn_fd, char msg_data[BUFF_SIZE])
+{
+    // Format: QuestionID|Content|A|B|C|D|Correct
+    Message msg;
+    char *saveptr;
+    char *id_str = strtok_r(msg_data, "|", &saveptr);
+    char *content = strtok_r(NULL, "|", &saveptr);
+    char *optA = strtok_r(NULL, "|", &saveptr);
+    char *optB = strtok_r(NULL, "|", &saveptr);
+    char *optC = strtok_r(NULL, "|", &saveptr);
+    char *optD = strtok_r(NULL, "|", &saveptr);
+    char *correct = strtok_r(NULL, "|", &saveptr);
+
+    if (!id_str || !content || !optA || !optB || !optC || !optD || !correct) {
+        msg.type = EDIT_QUESTION_FAILED;
+        strcpy(msg.value, "INVALID_FORMAT");
+        send(conn_fd, &msg, sizeof(msg), 0);
+        return EDIT_QUESTION_FAILED;
+    }
+
+    int q_id = atoi(id_str);
+    Client *cli = find_client(conn_fd);
+
+    pthread_mutex_lock(&mutex);
+    int user_id = get_user_id_by_username(cli->login_account);
+
+    // Check ownership
+    char query_check[512];
+    sprintf(query_check, 
+        "SELECT q.id FROM questions q "
+        "JOIN topics t ON q.topic_id = t.id "
+        "WHERE q.id=%d AND t.owner_id=%d", q_id, user_id);
+    execute_query(query_check);
+    MYSQL_RES *res = mysql_store_result(conn);
+    if (mysql_num_rows(res) == 0) {
+        mysql_free_result(res);
+        pthread_mutex_unlock(&mutex);
+        msg.type = EDIT_QUESTION_FAILED;
+        strcpy(msg.value, "NOT_OWNER");
+        send(conn_fd, &msg, sizeof(msg), 0);
+        return EDIT_QUESTION_FAILED;
+    }
+    mysql_free_result(res);
+
+    char query[2048];
+    sprintf(query, 
+        "UPDATE questions SET content='%s', optionA='%s', optionB='%s', optionC='%s', optionD='%s', correct='%s' "
+        "WHERE id=%d",
+        content, optA, optB, optC, optD, correct, q_id);
+    
+    if (mysql_query(conn, query)) {
+        pthread_mutex_unlock(&mutex);
+        msg.type = EDIT_QUESTION_FAILED;
+        strcpy(msg.value, "DB_ERROR");
+        send(conn_fd, &msg, sizeof(msg), 0);
+        return EDIT_QUESTION_FAILED;
+    }
+    pthread_mutex_unlock(&mutex);
+
+    msg.type = EDIT_QUESTION_SUCCESS;
+    strcpy(msg.value, "OK");
+    msg.length = strlen(msg.value);
+    send(conn_fd, &msg, sizeof(msg), 0);
+    return EDIT_QUESTION_SUCCESS;
+}
+
 int is_number(const char *s)
 {
   while (*s != '\0')
@@ -1115,6 +1638,38 @@ void *thread_start(void *client_fd)
       case LIST_ROOM:
         printf("[%d]: %s request to list rooms\n", conn_fd, cli->login_account);
         handle_list_room_request(conn_fd);
+        break;
+      case LIST_TOPICS:
+        printf("[%d]: %s request to list topics\n", conn_fd, cli->login_account);
+        handle_list_topics_request(conn_fd);
+        break;
+      case LIST_QUESTIONS:
+        printf("[%d]: %s request to list questions\n", conn_fd, cli->login_account);
+        handle_list_questions_request(conn_fd, msg.value);
+        break;
+      case CREATE_TOPIC:
+        printf("[%d]: %s request to create topic\n", conn_fd, cli->login_account);
+        handle_create_topic_request(conn_fd, msg.value);
+        break;
+      case ADD_QUESTION:
+        printf("[%d]: %s request to add question\n", conn_fd, cli->login_account);
+        handle_add_question_request(conn_fd, msg.value);
+        break;
+      case EDIT_TOPIC:
+        printf("[%d]: %s request to edit topic\n", conn_fd, cli->login_account);
+        handle_edit_topic_request(conn_fd, msg.value);
+        break;
+      case DELETE_TOPIC:
+        printf("[%d]: %s request to delete topic\n", conn_fd, cli->login_account);
+        handle_delete_topic_request(conn_fd, msg.value);
+        break;
+      case DELETE_QUESTION:
+        printf("[%d]: %s request to delete question\n", conn_fd, cli->login_account);
+        handle_delete_question_request(conn_fd, msg.value);
+        break;
+      case EDIT_QUESTION:
+        printf("[%d]: %s request to edit question\n", conn_fd, cli->login_account);
+        handle_edit_question_request(conn_fd, msg.value);
         break;
       case ROOM_STATUS:
         printf("[%d]: %s request room status\n", conn_fd, cli->login_account);
