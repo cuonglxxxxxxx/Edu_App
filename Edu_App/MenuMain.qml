@@ -45,6 +45,12 @@ Page {
 
             onClicked: btn2Click()
         }
+        MenuButton {
+            id: joinRoomButton
+            text: "Join Room by ID"
+            width: 400
+            onClicked: btnJoinClick()
+        }
 
         MenuButton {
             id: logOutButton
@@ -63,6 +69,11 @@ Page {
     function btn2Click(){
         backEnd.list_room()
         stackView.push("ListRoom.qml",{"backEnd": backEnd})
+    }
+    function btnJoinClick() {
+        // Kiểm tra xem file JoinRoomPage.qml có tồn tại chưa
+        console.log("Chuyen sang trang Join Room");
+        stackView.push("Joinroompage.qml", { "backEnd": backEnd })
     }
 
     function btn4Click() {

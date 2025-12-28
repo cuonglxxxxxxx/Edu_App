@@ -78,6 +78,8 @@ public:
     Q_INVOKABLE void endTest();
     Q_INVOKABLE void stopTest(int times);
     // Q_INVOKABLE void getTimeRemain(int session_id);
+    Q_INVOKABLE QString checkRoomCode(QString code);
+    Q_INVOKABLE bool joinRoomById(QString roomId);
 
 signals:
     void userNameChanged();

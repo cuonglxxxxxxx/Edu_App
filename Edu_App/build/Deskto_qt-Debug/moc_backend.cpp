@@ -1,7 +1,7 @@
 /****************************************************************************
 ** Meta object code from reading C++ file 'backend.h'
 **
-** Created by: The Qt Meta Object Compiler version 67 (Qt 5.15.13)
+** Created by: The Qt Meta Object Compiler version 67 (Qt 5.15.3)
 **
 ** WARNING! All changes made in this file will be lost!
 *****************************************************************************/
@@ -13,7 +13,7 @@
 #if !defined(Q_MOC_OUTPUT_REVISION)
 #error "The header file 'backend.h' doesn't include <QObject>."
 #elif Q_MOC_OUTPUT_REVISION != 67
-#error "This file was generated using the moc from 5.15.13. It"
+#error "This file was generated using the moc from 5.15.3. It"
 #error "cannot be used with the include files from this version of Qt."
 #error "(The moc has changed too much.)"
 #endif
@@ -22,8 +22,8 @@ QT_BEGIN_MOC_NAMESPACE
 QT_WARNING_PUSH
 QT_WARNING_DISABLE_DEPRECATED
 struct qt_meta_stringdata_BackEnd_t {
-    QByteArrayData data[55];
-    char stringdata0[601];
+    QByteArrayData data[59];
+    char stringdata0[640];
 };
 #define QT_MOC_LITERAL(idx, ofs, len) \
     Q_STATIC_BYTE_ARRAY_DATA_HEADER_INITIALIZER_WITH_OFFSET(len, \
@@ -77,16 +77,20 @@ QT_MOC_LITERAL(41, 500, 11), // "question_id"
 QT_MOC_LITERAL(42, 512, 7), // "endTest"
 QT_MOC_LITERAL(43, 520, 8), // "stopTest"
 QT_MOC_LITERAL(44, 529, 5), // "times"
-QT_MOC_LITERAL(45, 535, 9), // "user_name"
-QT_MOC_LITERAL(46, 545, 9), // "room_list"
-QT_MOC_LITERAL(47, 555, 11), // "room_detail"
-QT_MOC_LITERAL(48, 567, 8), // "question"
-QT_MOC_LITERAL(49, 576, 1), // "a"
-QT_MOC_LITERAL(50, 578, 1), // "b"
-QT_MOC_LITERAL(51, 580, 1), // "c"
-QT_MOC_LITERAL(52, 582, 1), // "d"
-QT_MOC_LITERAL(53, 584, 10), // "userAnswer"
-QT_MOC_LITERAL(54, 595, 5) // "point"
+QT_MOC_LITERAL(45, 535, 13), // "checkRoomCode"
+QT_MOC_LITERAL(46, 549, 4), // "code"
+QT_MOC_LITERAL(47, 554, 12), // "joinRoomById"
+QT_MOC_LITERAL(48, 567, 6), // "roomId"
+QT_MOC_LITERAL(49, 574, 9), // "user_name"
+QT_MOC_LITERAL(50, 584, 9), // "room_list"
+QT_MOC_LITERAL(51, 594, 11), // "room_detail"
+QT_MOC_LITERAL(52, 606, 8), // "question"
+QT_MOC_LITERAL(53, 615, 1), // "a"
+QT_MOC_LITERAL(54, 617, 1), // "b"
+QT_MOC_LITERAL(55, 619, 1), // "c"
+QT_MOC_LITERAL(56, 621, 1), // "d"
+QT_MOC_LITERAL(57, 623, 10), // "userAnswer"
+QT_MOC_LITERAL(58, 634, 5) // "point"
 
     },
     "BackEnd\0userNameChanged\0\0connectSuccess\0"
@@ -104,6 +108,7 @@ QT_MOC_LITERAL(54, 595, 5) // "point"
     "room_id\0start_test\0resume_test\0"
     "choiceAnswer\0answer\0choiceQuestion\0"
     "question_id\0endTest\0stopTest\0times\0"
+    "checkRoomCode\0code\0joinRoomById\0roomId\0"
     "user_name\0room_list\0room_detail\0"
     "question\0a\0b\0c\0d\0userAnswer\0point"
 };
@@ -115,50 +120,52 @@ static const uint qt_meta_data_BackEnd[] = {
        8,       // revision
        0,       // classname
        0,    0, // classinfo
-      34,   14, // methods
-      11,  244, // properties
+      36,   14, // methods
+      11,  260, // properties
        0,    0, // enums/sets
        0,    0, // constructors
        0,       // flags
       20,       // signalCount
 
  // signals: name, argc, parameters, tag, flags
-       1,    0,  184,    2, 0x06 /* Public */,
-       3,    0,  185,    2, 0x06 /* Public */,
-       4,    0,  186,    2, 0x06 /* Public */,
-       5,    0,  187,    2, 0x06 /* Public */,
-       6,    0,  188,    2, 0x06 /* Public */,
-       7,    0,  189,    2, 0x06 /* Public */,
-       8,    0,  190,    2, 0x06 /* Public */,
-       9,    0,  191,    2, 0x06 /* Public */,
-      10,    0,  192,    2, 0x06 /* Public */,
-      11,    0,  193,    2, 0x06 /* Public */,
-      12,    0,  194,    2, 0x06 /* Public */,
-      13,    0,  195,    2, 0x06 /* Public */,
-      14,    0,  196,    2, 0x06 /* Public */,
-      15,    0,  197,    2, 0x06 /* Public */,
-      16,    0,  198,    2, 0x06 /* Public */,
-      17,    0,  199,    2, 0x06 /* Public */,
-      18,    0,  200,    2, 0x06 /* Public */,
-      19,    0,  201,    2, 0x06 /* Public */,
-      20,    0,  202,    2, 0x06 /* Public */,
-      21,    0,  203,    2, 0x06 /* Public */,
+       1,    0,  194,    2, 0x06 /* Public */,
+       3,    0,  195,    2, 0x06 /* Public */,
+       4,    0,  196,    2, 0x06 /* Public */,
+       5,    0,  197,    2, 0x06 /* Public */,
+       6,    0,  198,    2, 0x06 /* Public */,
+       7,    0,  199,    2, 0x06 /* Public */,
+       8,    0,  200,    2, 0x06 /* Public */,
+       9,    0,  201,    2, 0x06 /* Public */,
+      10,    0,  202,    2, 0x06 /* Public */,
+      11,    0,  203,    2, 0x06 /* Public */,
+      12,    0,  204,    2, 0x06 /* Public */,
+      13,    0,  205,    2, 0x06 /* Public */,
+      14,    0,  206,    2, 0x06 /* Public */,
+      15,    0,  207,    2, 0x06 /* Public */,
+      16,    0,  208,    2, 0x06 /* Public */,
+      17,    0,  209,    2, 0x06 /* Public */,
+      18,    0,  210,    2, 0x06 /* Public */,
+      19,    0,  211,    2, 0x06 /* Public */,
+      20,    0,  212,    2, 0x06 /* Public */,
+      21,    0,  213,    2, 0x06 /* Public */,
 
  // methods: name, argc, parameters, tag, flags
-      22,    0,  204,    2, 0x02 /* Public */,
-      23,    0,  205,    2, 0x02 /* Public */,
-      24,    2,  206,    2, 0x02 /* Public */,
-      27,    2,  211,    2, 0x02 /* Public */,
-      28,    0,  216,    2, 0x02 /* Public */,
-      29,    3,  217,    2, 0x02 /* Public */,
-      33,    0,  224,    2, 0x02 /* Public */,
-      34,    1,  225,    2, 0x02 /* Public */,
-      36,    1,  228,    2, 0x02 /* Public */,
-      37,    1,  231,    2, 0x02 /* Public */,
-      38,    1,  234,    2, 0x02 /* Public */,
-      40,    1,  237,    2, 0x02 /* Public */,
-      42,    0,  240,    2, 0x02 /* Public */,
-      43,    1,  241,    2, 0x02 /* Public */,
+      22,    0,  214,    2, 0x02 /* Public */,
+      23,    0,  215,    2, 0x02 /* Public */,
+      24,    2,  216,    2, 0x02 /* Public */,
+      27,    2,  221,    2, 0x02 /* Public */,
+      28,    0,  226,    2, 0x02 /* Public */,
+      29,    3,  227,    2, 0x02 /* Public */,
+      33,    0,  234,    2, 0x02 /* Public */,
+      34,    1,  235,    2, 0x02 /* Public */,
+      36,    1,  238,    2, 0x02 /* Public */,
+      37,    1,  241,    2, 0x02 /* Public */,
+      38,    1,  244,    2, 0x02 /* Public */,
+      40,    1,  247,    2, 0x02 /* Public */,
+      42,    0,  250,    2, 0x02 /* Public */,
+      43,    1,  251,    2, 0x02 /* Public */,
+      45,    1,  254,    2, 0x02 /* Public */,
+      47,    1,  257,    2, 0x02 /* Public */,
 
  // signals: parameters
     QMetaType::Void,
@@ -197,18 +204,20 @@ static const uint qt_meta_data_BackEnd[] = {
     QMetaType::Void, QMetaType::QString,   41,
     QMetaType::Void,
     QMetaType::Void, QMetaType::Int,   44,
+    QMetaType::QString, QMetaType::QString,   46,
+    QMetaType::Bool, QMetaType::QString,   48,
 
  // properties: name, type, flags
-      45, QMetaType::QString, 0x00495003,
-      46, QMetaType::QVariantList, 0x00495001,
-      47, QMetaType::QVariant, 0x00495001,
-      48, QMetaType::QString, 0x00495001,
-      49, QMetaType::QString, 0x00495001,
-      50, QMetaType::QString, 0x00495001,
-      51, QMetaType::QString, 0x00495001,
+      49, QMetaType::QString, 0x00495003,
+      50, QMetaType::QVariantList, 0x00495001,
+      51, QMetaType::QVariant, 0x00495001,
       52, QMetaType::QString, 0x00495001,
       53, QMetaType::QString, 0x00495001,
       54, QMetaType::QString, 0x00495001,
+      55, QMetaType::QString, 0x00495001,
+      56, QMetaType::QString, 0x00495001,
+      57, QMetaType::QString, 0x00495001,
+      58, QMetaType::QString, 0x00495001,
       31, QMetaType::QString, 0x00495001,
 
  // properties: notify_signal_id
@@ -267,6 +276,10 @@ void BackEnd::qt_static_metacall(QObject *_o, QMetaObject::Call _c, int _id, voi
         case 31: _t->choiceQuestion((*reinterpret_cast< QString(*)>(_a[1]))); break;
         case 32: _t->endTest(); break;
         case 33: _t->stopTest((*reinterpret_cast< int(*)>(_a[1]))); break;
+        case 34: { QString _r = _t->checkRoomCode((*reinterpret_cast< QString(*)>(_a[1])));
+            if (_a[0]) *reinterpret_cast< QString*>(_a[0]) = std::move(_r); }  break;
+        case 35: { bool _r = _t->joinRoomById((*reinterpret_cast< QString(*)>(_a[1])));
+            if (_a[0]) *reinterpret_cast< bool*>(_a[0]) = std::move(_r); }  break;
         default: ;
         }
     } else if (_c == QMetaObject::IndexOfMethod) {
@@ -473,13 +486,13 @@ int BackEnd::qt_metacall(QMetaObject::Call _c, int _id, void **_a)
     if (_id < 0)
         return _id;
     if (_c == QMetaObject::InvokeMetaMethod) {
-        if (_id < 34)
+        if (_id < 36)
             qt_static_metacall(this, _c, _id, _a);
-        _id -= 34;
+        _id -= 36;
     } else if (_c == QMetaObject::RegisterMethodArgumentMetaType) {
-        if (_id < 34)
+        if (_id < 36)
             *reinterpret_cast<int*>(_a[0]) = -1;
-        _id -= 34;
+        _id -= 36;
     }
 #ifndef QT_NO_PROPERTIES
     else if (_c == QMetaObject::ReadProperty || _c == QMetaObject::WriteProperty

@@ -582,3 +582,101 @@ void BackEnd::resume_test(int room_id){
 //     time_remaining = atoi(msg.value);
 //     emit timeRemainChanged();
 // }
+// [THÊM MỚI] Logic kiểm tra mã phòng
+QString BackEnd::checkRoomCode(QString code)
+{
+    // 1. Gọi list_room() để cập nhật danh sách phòng mới nhất từ Server về biến room_list
+    // Hàm này chạy đồng bộ (blocking) nên khi chạy xong dòng này, room_list đã có dữ liệu mới.
+    this->list_room();
+
+    // 2. Duyệt qua danh sách room_list để tìm mã code
+    for (int i = 0; i < room_list.size(); ++i) {
+        QVariantMap room = room_list[i].toMap();
+        
+        // So sánh mã phòng (code)
+        if (room["code"].toString() == code) {
+            // Nếu tìm thấy, trả về ID của phòng đó (để dùng cho room_details)
+            return room["id"].toString();
+        }
+    }
+
+    // 3. Nếu chạy hết vòng lặp mà không thấy -> Trả về chuỗi rỗng
+    return "";
+}
+bool BackEnd::joinRoomById(QString roomId)
+{
+    Message msg;
+    memset(&msg, 0, sizeof(Message));
+
+    // Xóa khoảng trắng thừa nếu có (đề phòng người dùng nhập " 123 ")
+    std::string idStr = roomId.trimmed().toStdString();
+
+    // 1. Gửi yêu cầu check phòng lên Server
+    msg.type = ROOM_STATUS;
+    strcpy(msg.data_type, "int");
+    sprintf(msg.value, "%s", idStr.c_str());
+    msg.length = strlen(msg.value);
+
+    // In log để debug xem gửi đi cái gì
+    printf("[DEBUG] Checking Room ID: %s\n", idStr.c_str());
+
+    if (send(sockfd, &msg, sizeof(Message), 0) < 0)
+    {
+        perror("Send failed");
+        return false;
+    }
+
+    // 2. Chờ phản hồi
+    msg.type = DISCONNECT; // Reset type
+    while (msg.type != ROOM_STATUS)
+    {
+        if (recv(sockfd, &msg, sizeof(Message), 0) < 0)
+        {
+            perror("Receive failed");
+            return false;
+        }
+        // Nếu Server gửi gói tin rỗng hoặc lỗi
+        if (msg.length == 0 && msg.type == ROOM_STATUS) {
+            printf("[DEBUG] Received empty ROOM_STATUS -> Room not found.\n");
+            return false;
+        }
+    }
+
+    // 3. Phân tích dữ liệu trả về
+    printf("[DEBUG] Server Response: %s\n", msg.value);
+
+    int total_time = 0;
+    int number_of_questions = 0;
+    int isStoped = 0;
+    int time_remain = 0;
+
+    // Đọc dữ liệu từ chuỗi server gửi về
+    int itemsParsed = sscanf(msg.value, "total_time:%d questions:%d isStoped:%d time_remain:%d", 
+               &total_time, &number_of_questions, &isStoped, &time_remain);
+
+    // LOGIC CHECK KỸ CÀNG:
+    // 1. Phải đọc đủ 4 tham số.
+    // 2. Số câu hỏi phải > 0 (Đây là điều kiện quan trọng để lọc phòng ảo).
+    if (itemsParsed == 4 && number_of_questions > 0)
+    {
+        // Cập nhật dữ liệu vào biến room_detail để QML sử dụng khi chuyển trang
+        QVariantMap roomDetailMap;
+        roomDetailMap["id"] = roomId;
+        roomDetailMap["total_time"] = total_time;
+        roomDetailMap["number_of_questions"] = number_of_questions;
+        roomDetailMap["isStoped"] = (isStoped != 0) ? 1 : 0;
+        roomDetailMap["time_remain"] = time_remain;
+        
+        this->room_detail = roomDetailMap;
+        emit roomDetailChanged();
+
+        printf("[DEBUG] Room valid. Joining...\n");
+        return true; // OK
+    }
+    else 
+    {
+        // Trường hợp đọc được format nhưng số liệu bằng 0 -> Phòng không tồn tại
+        printf("[DEBUG] Invalid Data (Questions <= 0) or Parse Failed. Count=%d, Ques=%d\n", itemsParsed, number_of_questions);
+        return false; 
+    }
+}

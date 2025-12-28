@@ -9,10 +9,12 @@ Page {
     height: 960
 
     property BackEnd backEnd
-    property string room_id: ""
+    property string room_id: "" // Nhận String từ trang trước
+    
+    // Các biến này lấy từ C++
     property int total_time: backEnd.room_detail.total_time
     property int number_of_questions: backEnd.room_detail.number_of_questions
-    property int time_remain:backEnd.room_detail.time_remain
+    property int time_remain: backEnd.room_detail.time_remain
     property int isStoped: backEnd.room_detail.isStoped
 
     Connections {
@@ -64,15 +66,20 @@ Page {
             color: "black"
         }
 
+        // ======== BUTTON TIẾP TỤC ========
         MenuButton {
             width: 400
             text: "Tiếp tục"
             visible: isStoped === 1
 
             onClicked: {
-                console.log("Tiếp tục làm bài thi...")
-                // backEnd.getTimeRemain(room_id)
-                backEnd.resume_test(room_id)
+                console.log("Tiếp tục làm bài thi... ID: " + room_id)
+                
+                // --- SỬA QUAN TRỌNG: Chuyển String sang Int ---
+                var idInt = parseInt(room_id)
+                backEnd.resume_test(idInt) 
+                // ----------------------------------------------
+
                 stackView.push("ExamPage.qml", {
                     "stackView": stackView,
                     "room_id": room_id,
@@ -84,19 +91,30 @@ Page {
             }
         }
 
+        // ======== BUTTON BẮT ĐẦU ========
         MenuButton {
             width: 400
-            text: "Bắt đầu" // Nếu isStoped=1 mà bấm nút này nghĩa là Chơi lại từ đầu
+            text: "Bắt đầu" 
             onClicked: {
-                // Gọi backend bắt đầu thi (Reset bài thi mới)
-                // backEnd.getTimeRemain(room_id)
-                backEnd.start_test(room_id)
-                // Chuyển sang trang thi
+                console.log("Bắt đầu thi... ID: " + room_id)
+
+                // --- SỬA QUAN TRỌNG: Chuyển String sang Int ---
+                var idInt = parseInt(room_id)
+                
+                // Kiểm tra ID hợp lệ
+                if (isNaN(idInt) || idInt === 0) {
+                    console.log("Lỗi: ID phòng không hợp lệ")
+                    return
+                }
+
+                backEnd.start_test(idInt)
+                // ----------------------------------------------
+
                 stackView.push("ExamPage.qml", {
                     "stackView": stackView,
                     "room_id": room_id,
                     "time_remain": total_time,
-                    "total_time": total_time, // Đã là giây từ server
+                    "total_time": total_time,
                     "number_of_questions": number_of_questions,
                     "backEnd": backEnd
                 })

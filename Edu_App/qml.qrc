@@ -13,5 +13,6 @@
         <file>AnswerButton.qml</file>
         <file>ResultPage.qml</file>
         <file>CountDown.qml</file>
+        <file>Joinroompage.qml</file>
     </qresource>
 </RCC>
