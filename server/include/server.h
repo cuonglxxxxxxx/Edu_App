@@ -458,7 +458,7 @@ Room get_room_by_code(char *room_code)
     Room room;
     char query[256];
     
-    sprintf(query, "SELECT id, room_code, owner_id, is_public, total_time, number_of_questions"
+    sprintf(query, "SELECT id, room_code, owner_id, is_public, total_time, number_of_questions "
                    "FROM rooms WHERE room_code = '%s'", room_code);
     execute_query(query);
     res = mysql_store_result(conn);
@@ -671,6 +671,8 @@ int handle_join_room_request(int conn_fd, char msg_data[BUFF_SIZE])
         return JOIN_ROOM_FAILED;
     }
     
+    // Bỏ qua kiểm tra quyền sở hữu/public vì người dùng đã có Code
+    /*
     if (!can_user_join_room(room.db_room_id, user_id))
     {
         pthread_mutex_unlock(&mutex);
@@ -679,6 +681,7 @@ int handle_join_room_request(int conn_fd, char msg_data[BUFF_SIZE])
         send(conn_fd, &msg, sizeof(msg), 0);
         return JOIN_ROOM_FAILED;
     }
+    */
     
     cli->room_id = room.db_room_id;
     pthread_mutex_unlock(&mutex);
@@ -716,10 +719,14 @@ int handle_list_room_request(int conn_fd)
     memset(msg.value, 0, sizeof(msg.value));
     
     sprintf(query, 
-        "SELECT id, room_code, is_public, number_of_questions, owner_id "
-        "FROM rooms "
-        "WHERE is_public = 1 OR owner_id = %d ", 
-        user_id);
+        "SELECT r.id, r.room_code, r.is_public, r.number_of_questions, r.owner_id "
+        "FROM rooms r "
+        "LEFT JOIN test_sessions ts ON r.id = ts.room_id AND ts.user_id = %d "
+        "WHERE r.is_public = 1 "
+        "OR r.owner_id = %d "
+        "OR ts.user_id IS NOT NULL "
+        "GROUP BY r.id", 
+        user_id, user_id);
     execute_query(query);
     res = mysql_store_result(conn);
     
@@ -1634,6 +1641,10 @@ void *thread_start(void *client_fd)
           printf("[%d]: Failed to create new room!\n", conn_fd);
           send(conn_fd, &msg, sizeof(msg), 0);
         }
+        break;
+      case JOIN_ROOM:
+        printf("[%d]: %s request to join room\n", conn_fd, cli->login_account);
+        handle_join_room_request(conn_fd, msg.value);
         break;
       case LIST_ROOM:
         printf("[%d]: %s request to list rooms\n", conn_fd, cli->login_account);
