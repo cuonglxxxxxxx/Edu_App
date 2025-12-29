@@ -1,4 +1,4 @@
-#include "/home/cuong/PJ_THLTM/server/include/server.h"
+#include "../include/server.h"
 
 int main(int argc, char const *argv[])
 {

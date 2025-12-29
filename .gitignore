@@ -1,8 +1,38 @@
-# Binaries
+# --- Project Binaries (File chạy) ---
 server/server
 client/connect/client
 
-# Object files / build artifacts
+# --- C/C++ Build Artifacts (File rác khi compile) ---
 *.o
+*.obj
 *.out
 *.exe
+*.dll
+*.so
+*.dylib
+
+# --- Qt Specific (Quan trọng: Chặn conflict thư mục build Qt) ---
+# Chặn tất cả thư mục tên là build
+build/
+*/build/
+
+# Các file sinh ra tự động bởi Qt/Make
+Makefile*
+moc_*.cpp
+qrc_*.cpp
+ui_*.h
+*.qmlc
+*.jsc
+.qmake.stash
+
+# File cấu hình cá nhân của Qt Creator (không nên đẩy lên git)
+*.pro.user
+*.pro.user.*
+
+# --- VS Code & IDE ---
+.vscode/
+*.swp
+
+# --- OS Generated ---
+.DS_Store
+Thumbs.db
