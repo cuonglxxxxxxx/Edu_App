@@ -13,6 +13,21 @@ Page {
     property int time: 15
     property int angle: 0
 
+    Connections {
+        target: backEnd
+        function onJoinRoomSuccess(roomId) {
+            stackView.push("RoomDetailPage.qml", { 
+                "backEnd": backEnd, 
+                "room_id": roomId 
+            })
+        }
+        function onJoinRoomFailed(message) {
+            // Hiển thị thông báo lỗi (có thể dùng MessageDialog hoặc Popup đơn giản)
+            console.log("Join Room Failed: " + message)
+            // notifyErrPopup.popMessage = message; notifyErrPopup.open() // Nếu có popup lỗi chung
+        }
+    }
+
     background: Rectangle { color: "#E8F3FF" }
 
     Column {
@@ -36,6 +51,13 @@ Page {
             width: 400
 
             onClicked: btn1Click()
+        }
+
+        MenuButton {
+            id: joinRoomButton
+            text: "Join Room"
+            width: 400
+            onClicked: joinRoomPopup.open()
         }
 
         MenuButton {
@@ -86,5 +108,56 @@ Page {
     function resetToDefaultProperties() {
         menuMain.showMenuMain = true
         menuMain.sTatus = 1
+    }
+
+    // Popup Join Room
+    Popup {
+        id: joinRoomPopup
+        width: 400
+        height: 300
+        anchors.centerIn: parent
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        background: Rectangle { radius: 10; border.color: "#ccc" }
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 20
+            spacing: 20
+
+            Text { text: "Nhập mã phòng"; font.bold: true; font.pixelSize: 20; Layout.alignment: Qt.AlignHCenter }
+            
+            TextField { 
+                id: roomCodeInput
+                placeholderText: "Ví dụ: A1B2C3D4"
+                Layout.fillWidth: true
+                font.pixelSize: 18
+                horizontalAlignment: TextInput.AlignHCenter
+                inputMethodHints: Qt.ImhUppercaseOnly
+                selectByMouse: true
+            }
+
+            RowLayout {
+                Layout.alignment: Qt.AlignHCenter
+                spacing: 20
+                Button { text: "Hủy"; onClicked: joinRoomPopup.close() }
+                Button { 
+                    text: "Vào phòng"; highlighted: true
+                    onClicked: {
+                        if (roomCodeInput.text !== "") {
+                            // Gọi hàm join_room (cần bổ sung vào Backend nếu chưa có)
+                            // Hiện tại dùng hàm join_room trong C client, nhưng cần expose qua C++
+                            // Hoặc dùng hàm room_details? Không, join_room là để tham gia (check permission)
+                            
+                            // Tạm thời gọi hàm mới joinRoomByCode (cần thêm vào backend)
+                            backEnd.joinRoomByCode(roomCodeInput.text)
+                            joinRoomPopup.close()
+                        }
+                    }
+                }
+            }
+        }
     }
 }

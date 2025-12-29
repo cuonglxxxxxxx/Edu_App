@@ -1,4 +1,6 @@
 #include "backend.h"
+#include <QGuiApplication>
+#include <QClipboard>
 extern "C"
 {
     #include "client.h"
@@ -506,6 +508,35 @@ void BackEnd::edit_question(QString id, QString content, QString a, QString b, Q
     if (recv(sockfd, &msg, sizeof(Message), 0) < 0) return;
 }
 
+void BackEnd::joinRoomByCode(QString roomCode)
+{
+    Message msg;
+    memset(&msg, 0, sizeof(Message));
+    msg.type = JOIN_ROOM;
+    sprintf(msg.value, "%s", roomCode.toStdString().c_str());
+    msg.length = strlen(msg.value);
+
+    if (send(sockfd, &msg, sizeof(Message), 0) < 0) {
+        emit joinRoomFailed("Connection error");
+        return;
+    }
+
+    int bytesReceived = recv(sockfd, &msg, sizeof(Message), 0);
+    if (bytesReceived <= 0) {
+        emit joinRoomFailed("Server disconnected");
+        return;
+    }
+
+    printf("[DEBUG] joinRoomByCode recv: type=%d, value=%s\n", msg.type, msg.value);
+
+    if (msg.type == JOIN_ROOM_SUCCESS) {
+        QString roomId = QString(msg.value);
+        emit joinRoomSuccess(roomId);
+    } else {
+        emit joinRoomFailed(QString(msg.value));
+    }
+}
+
 void BackEnd::list_room()
 {
     Message msg;
@@ -627,15 +658,25 @@ void BackEnd::room_details(QString room_id)
     int total_time = 0;
     int number_of_questions = 0;
     int isStoped = 0;
-    int time_remain =0;
-    if (sscanf(msg.value, "total_time:%d questions:%d isStoped:%d time_remain:%d", &total_time,&number_of_questions, &isStoped,&time_remain) == 4)
+    int time_remain = 0;
+    char room_code[50] = {0};
+    int is_public = 0;
+
+    // Parsing an toàn hơn: hỗ trợ cả format cũ và mới
+    // Format cũ: total_time:%d questions:%d isStoped:%d time_remain:%d
+    // Format mới: ... code:%s public:%d
+    
+    int parsed = sscanf(msg.value, "total_time:%d questions:%d isStoped:%d time_remain:%d code:%s public:%d", 
+               &total_time, &number_of_questions, &isStoped, &time_remain, room_code, &is_public);
+
+    if (parsed >= 4)
     {
       printf("Tong thoi gian: %d\n", total_time);
       printf("So cau hoi: %d\n", number_of_questions);
-      if(isStoped!=0){
-          isStoped =1 ;
-      }
+      if(isStoped!=0) isStoped = 1;
       printf("Bi tam dung: %d\n", isStoped);
+      
+      if (parsed >= 5) printf("Room Code: %s\n", room_code);
     }
     else
     {
@@ -644,10 +685,18 @@ void BackEnd::room_details(QString room_id)
     QVariantMap roomDetailMap;
     roomDetailMap["total_time"] = total_time;
     roomDetailMap["number_of_questions"] = number_of_questions;
-    roomDetailMap["isStoped"] = isStoped ;
-    roomDetailMap["time_remain"] = time_remain ;
+    roomDetailMap["isStoped"] = isStoped;
+    roomDetailMap["time_remain"] = time_remain;
+    roomDetailMap["room_code"] = QString(room_code); 
+    roomDetailMap["is_public"] = is_public;
     room_detail = roomDetailMap;
     emit roomDetailChanged();
+}
+
+void BackEnd::copyToClipboard(QString text)
+{
+    QClipboard *clipboard = QGuiApplication::clipboard();
+    clipboard->setText(text);
 }
 
 void BackEnd::start_test(int room_id){

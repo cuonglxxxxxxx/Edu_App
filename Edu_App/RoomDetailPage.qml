@@ -10,105 +10,175 @@ Page {
 
     property BackEnd backEnd
     property string room_id: ""
+    property string room_code: "" 
     property int total_time: backEnd.room_detail.total_time
     property int number_of_questions: backEnd.room_detail.number_of_questions
     property int time_remain:backEnd.room_detail.time_remain
     property int isStoped: backEnd.room_detail.isStoped
 
+    Component.onCompleted: {
+        backEnd.room_details(room_id)
+    }
+
     Connections {
         target: backEnd
         function onRoomDetailChanged() {
-            roomDetailPage.total_time = backEnd.room_detail.total_time
-            roomDetailPage.number_of_questions = backEnd.room_detail.number_of_questions
-            roomDetailPage.isStoped = backEnd.room_detail.isStoped
-            roomDetailPage.time_remain = backEnd.room_detail.time_remain
+            var detail = backEnd.room_detail
+            console.log("Room Detail Updated:", JSON.stringify(detail))
+            
+            roomDetailPage.total_time = detail.total_time
+            roomDetailPage.number_of_questions = detail.number_of_questions
+            roomDetailPage.isStoped = detail.isStoped
+            roomDetailPage.time_remain = detail.time_remain
+            
+            if (detail.room_code !== undefined) {
+                roomDetailPage.room_code = detail.room_code
+            }
         }
     }
 
     background: Rectangle { color: "#E8F3FF" }
 
-    Column {
+    ColumnLayout {
         anchors.centerIn: parent
-        spacing: 20
+        spacing: 30
+        width: 600
 
         Text {
-            text: "CHI TIẾT PHÒNG"
-            font.pixelSize: 30
+            text: "CHI TIẾT PHÒNG THI"
+            font.pixelSize: 32
             font.bold: true
-            color: "black"
-            horizontalAlignment: Text.AlignHCenter
+            color: "#2E3A59"
+            Layout.alignment: Qt.AlignHCenter
         }
 
-        // ======== ROOM INFO ========
-        Text {
-            text: "Room ID: " + room_id
-            font.pixelSize: 22
-            color: "black"
-        }
+        // Info Card
+        Rectangle {
+            Layout.fillWidth: true
+            height: 250
+            color: "white"
+            radius: 15
+            border.color: "#DDD"
+            border.width: 1
+            
+            GridLayout {
+                anchors.centerIn: parent
+                columns: 2
+                rowSpacing: 20
+                columnSpacing: 20
 
-        Text {
-            text: {
-                var h = Math.floor(total_time / 3600);
-                var m = Math.floor((total_time % 3600) / 60);
-                var s = total_time % 60;
-                var timeStr = (h < 10 ? "0" + h : h) + ":" + (m < 10 ? "0" + m : m) + ":" + (s < 10 ? "0" + s : s);
-                return "Thời gian: " + timeStr;
+                // Row 1: Mã phòng
+                Text { 
+                    text: "Mã phòng:"
+                    font.pixelSize: 20
+                    color: "#555"
+                    font.bold: true
+                }
+                RowLayout {
+                    spacing: 10
+                    Text { 
+                        text: room_code !== "" ? room_code : room_id
+                        font.pixelSize: 24
+                        font.bold: true
+                        color: "#1565C0"
+                    }
+                    Button {
+                        text: "Sao chép"
+                        font.pixelSize: 12
+                        Layout.preferredHeight: 30
+                        onClicked: {
+                            var code = (room_code !== "" ? room_code : room_id)
+                            backEnd.copyToClipboard(code)
+                            text = "Đã chép!"
+                            restoreTimer.start()
+                        }
+                        Timer {
+                            id: restoreTimer
+                            interval: 2000
+                            onTriggered: parent.text = "Sao chép"
+                        }
+                    }
+                }
+
+                // Row 2: Thời gian
+                Text { 
+                    text: "Thời gian:"
+                    font.pixelSize: 20
+                    color: "#555"
+                    font.bold: true
+                }
+                Text {
+                    text: {
+                        var h = Math.floor(total_time / 3600);
+                        var m = Math.floor((total_time % 3600) / 60);
+                        var s = total_time % 60;
+                        var timeStr = (h > 0 ? (h < 10 ? "0" + h : h) + ":" : "") + 
+                                      (m < 10 ? "0" + m : m) + ":" + 
+                                      (s < 10 ? "0" + s : s);
+                        return timeStr + " phút"; // Hoặc hiển thị theo format
+                    }
+                    font.pixelSize: 20
+                    color: "#333"
+                }
+
+                // Row 3: Số câu hỏi
+                Text { 
+                    text: "Số câu hỏi:"
+                    font.pixelSize: 20
+                    color: "#555"
+                    font.bold: true
+                }
+                Text {
+                    text: number_of_questions + " câu"
+                    font.pixelSize: 20
+                    color: "#333"
+                }
             }
-            font.pixelSize: 22
-            color: "black"
         }
 
-        Text {
-            text: "Số lượng câu hỏi: " + number_of_questions
-            font.pixelSize: 22
-            color: "black"
-        }
+        // Action Buttons
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 15
 
-        MenuButton {
-            width: 400
-            text: "Tiếp tục"
-            visible: isStoped === 1
-
-            onClicked: {
-                console.log("Tiếp tục làm bài thi...")
-                // backEnd.getTimeRemain(room_id)
-                backEnd.resume_test(room_id)
-                stackView.push("ExamPage.qml", {
-                    "stackView": stackView,
-                    "room_id": room_id,
-                    "time_remain": time_remain,
-                    "total_time": total_time,
-                    "number_of_questions": number_of_questions,
-                    "backEnd": backEnd
-                })
+            MenuButton {
+                Layout.fillWidth: true
+                text: "Tiếp tục thi"
+                visible: isStoped === 1
+                onClick: {
+                    backEnd.resume_test(room_id)
+                    stackView.push("ExamPage.qml", {
+                        "stackView": stackView,
+                        "room_id": room_id,
+                        "time_remain": time_remain,
+                        "total_time": total_time,
+                        "number_of_questions": number_of_questions,
+                        "backEnd": backEnd
+                    })
+                }
             }
-        }
 
-        MenuButton {
-            width: 400
-            text: "Bắt đầu" // Nếu isStoped=1 mà bấm nút này nghĩa là Chơi lại từ đầu
-            onClicked: {
-                // Gọi backend bắt đầu thi (Reset bài thi mới)
-                // backEnd.getTimeRemain(room_id)
-                backEnd.start_test(room_id)
-                // Chuyển sang trang thi
-                stackView.push("ExamPage.qml", {
-                    "stackView": stackView,
-                    "room_id": room_id,
-                    "time_remain": total_time,
-                    "total_time": total_time, // Đã là giây từ server
-                    "number_of_questions": number_of_questions,
-                    "backEnd": backEnd
-                })
+            MenuButton {
+                Layout.fillWidth: true
+                text: isStoped === 1 ? "Thi lại từ đầu" : "Bắt đầu thi"
+                onClick: {
+                    backEnd.start_test(room_id)
+                    stackView.push("ExamPage.qml", {
+                        "stackView": stackView,
+                        "room_id": room_id,
+                        "time_remain": total_time,
+                        "total_time": total_time,
+                        "number_of_questions": number_of_questions,
+                        "backEnd": backEnd
+                    })
+                }
             }
-        }
 
-        // ======== BACK BUTTON ========
-        MenuButton {
-            width: 400
-            text: "Back"
-            onClicked: {
-                stackView.pop()
+            MenuButton {
+                Layout.fillWidth: true
+                text: "Quay lại"
+                buttonColor: "#757575"
+                onClick: stackView.pop()
             }
         }
     }

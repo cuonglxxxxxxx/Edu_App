@@ -74,6 +74,7 @@ public:
     Q_INVOKABLE void logOut();
     Q_INVOKABLE void new_room(QString isPublic, QString topicSelection, int total_time);
     Q_INVOKABLE void list_room();
+    Q_INVOKABLE void joinRoomByCode(QString roomCode); // Hàm mới
     Q_INVOKABLE void list_topics();
     Q_INVOKABLE void list_questions(QString topicId);
     Q_INVOKABLE void create_topic(QString name, int isPublic);
@@ -84,6 +85,7 @@ public:
     Q_INVOKABLE void delete_question(QString id);
     Q_INVOKABLE void edit_question(QString id, QString content, QString a, QString b, QString c, QString d, QString correct);
     Q_INVOKABLE void room_details(QString room_id);
+    Q_INVOKABLE void copyToClipboard(QString text); // Hàm mới
     Q_INVOKABLE void start_test(int room_id);
     Q_INVOKABLE void resume_test(int room_id);
     Q_INVOKABLE void choiceAnswer(QString answer);
@@ -103,6 +105,8 @@ signals:
     void wrongPassword();
     void signupSuccess();
     void accountExist();
+    void joinRoomSuccess(QString roomId); // Signal mới
+    void joinRoomFailed(QString message); // Signal mới
     void roomListChanged();
     void topicListChanged();
     void questionListChanged();

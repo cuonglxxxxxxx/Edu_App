@@ -819,10 +819,18 @@ int handle_room_status_request(int conn_fd, char msg_data[BUFF_SIZE])
     int isStoped = 0;
     int time_remain =0;
     int session_id = get_test_session(requested_room, user_id);
-    if(session_id !=0){ // chua test lan nao
-      isStoped = 1;
-    }else if(get_total_answered_questions(session_id) == 0){ // da lam test xong hoac chua lam cau nao
-      isStoped = 0;
+    if(session_id != 0){ 
+        // Logic mới: Dựa vào time_remaining
+        // Nếu time > 0: Đang làm dở (hoặc vừa tạo xong) -> Cho phép tiếp tục
+        // Nếu time <= 0: Đã nộp bài (set về 0) hoặc hết giờ -> Phải thi lại từ đầu
+        int time_rem = get_time_remaining(session_id);
+        if (time_rem > 0) {
+            isStoped = 1;
+        } else {
+            isStoped = 0;
+        }
+    } else {
+        isStoped = 0;
     }
     if(isStoped){
       time_remain = get_time_remaining(session_id);
@@ -1017,6 +1025,7 @@ int handle_do_test(Message msg, int conn_fd, Question *question, int id, int tot
     msg.type = END;
     int point=get_point(session_id);
     delete_user_answers(session_id);
+    update_test_session(session_id, 0); // Đánh dấu đã xong bằng cách set time=0
     sprintf(str,"%d",point);
     strcpy(msg.value,str);
     send(conn_fd, &msg, sizeof(msg), 0);
