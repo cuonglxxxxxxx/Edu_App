@@ -74,6 +74,8 @@ enum msg_type
     EDIT_QUESTION,
     EDIT_QUESTION_SUCCESS,
     EDIT_QUESTION_FAILED,
+    GET_ROOM_STATISTICS,
+    GET_USER_HISTORY,
 };
 
 typedef struct _message

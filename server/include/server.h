@@ -79,6 +79,8 @@ enum msg_type
   EDIT_QUESTION,
   EDIT_QUESTION_SUCCESS,
   EDIT_QUESTION_FAILED,
+  GET_ROOM_STATISTICS,
+  GET_USER_HISTORY,
 };
 
 enum login_status
@@ -176,6 +178,9 @@ int handle_delete_question_request(int conn_fd, char msg_data[BUFF_SIZE]);
 int handle_edit_question_request(int conn_fd, char msg_data[BUFF_SIZE]);
 int handle_room_status_request(int conn_fd, char msg_data[BUFF_SIZE]);
 int handle_time_remain_request(int conn_fd, char msg_data[BUFF_SIZE]);
+int handle_room_statistics_request(int conn_fd, char msg_data[BUFF_SIZE]);
+int handle_user_history_request(int conn_fd);
+int save_completed_test(int room_id, int user_id, int score, int total_questions);
 int handle_test_request(int conn_fd, char msg_data[BUFF_SIZE],int isResume);
 int handle_do_test(Message msg, int conn_fd, Question *question, int id, int total_questions, int session_id,int ques_order);
 int get_point(int session_id);
@@ -837,10 +842,11 @@ int handle_room_status_request(int conn_fd, char msg_data[BUFF_SIZE])
     }else{
       time_remain = room.total_time;
     }
+    int isOwner = (room.owner_id == user_id) ? 1 : 0;
     snprintf(msg.value, BUFF_SIZE,
-        "total_time:%d questions:%d isStoped:%d time_remain:%d code:%s public:%d ",
+        "total_time:%d questions:%d isStoped:%d time_remain:%d code:%s public:%d owner:%d ",
         room.total_time, room.number_of_questions, isStoped, time_remain,
-        room.room_code, room.is_public ? 1 : 0);
+        room.room_code, room.is_public ? 1 : 0, isOwner);
     printf("[LOG]: Room status: %s\n", msg.value);
     pthread_mutex_unlock(&mutex);
     
@@ -1022,14 +1028,25 @@ int handle_do_test(Message msg, int conn_fd, Question *question, int id, int tot
   case OVER_TIME:
     break;
   case END:
-    msg.type = END;
-    int point=get_point(session_id);
-    delete_user_answers(session_id);
-    update_test_session(session_id, 0); // Đánh dấu đã xong bằng cách set time=0
-    sprintf(str,"%d",point);
-    strcpy(msg.value,str);
-    send(conn_fd, &msg, sizeof(msg), 0);
-    printf("[%d]: User submit test\n", conn_fd);
+    {
+      msg.type = END;
+      int point=get_point(session_id);
+      
+      // Lưu kết quả vào bảng completed_tests
+      Client *cli = find_client(conn_fd);
+      if (cli != NULL) {
+          int user_id = get_user_id_by_username(cli->login_account);
+          int room_id = cli->room_id;
+          save_completed_test(room_id, user_id, point, total_questions);
+      }
+      
+      delete_user_answers(session_id);
+      update_test_session(session_id, 0); // Đánh dấu đã xong bằng cách set time=0
+      sprintf(str,"%d",point);
+      strcpy(msg.value,str);
+      send(conn_fd, &msg, sizeof(msg), 0);
+      printf("[%d]: User submit test\n", conn_fd);
+    }
     break;
   case CHOICE_ANSWER:
     {
@@ -1600,6 +1617,165 @@ int signup(char username[], char password[])
   return re;
 }
 
+// Lưu kết quả bài thi hoàn thành
+int save_completed_test(int room_id, int user_id, int score, int total_questions)
+{
+    char query[512];
+    sprintf(query,
+        "INSERT INTO completed_tests (room_id, user_id, score, total_questions) "
+        "VALUES (%d, %d, %d, %d)",
+        room_id, user_id, score, total_questions);
+    execute_query(query);
+    return mysql_insert_id(conn);
+}
+
+// Handler lấy thống kê điểm của phòng thi (cho người tạo phòng)
+int handle_room_statistics_request(int conn_fd, char msg_data[BUFF_SIZE])
+{
+    Message msg;
+    MYSQL_RES *res;
+    MYSQL_ROW row;
+    char query[1024];
+    int offset = 0;
+    int room_id = atoi(msg_data);
+    
+    Client *cli = find_client(conn_fd);
+    if (cli == NULL || cli->login_status != AUTH)
+    {
+        msg.type = GET_ROOM_STATISTICS;
+        strcpy(msg.value, "0\n");
+        msg.length = strlen(msg.value);
+        send(conn_fd, &msg, sizeof(Message), 0);
+        return GET_ROOM_STATISTICS;
+    }
+    
+    pthread_mutex_lock(&mutex);
+    
+    int user_id = get_user_id_by_username(cli->login_account);
+    Room room = get_room_from_db(room_id);
+    
+    // Kiểm tra quyền: chỉ owner mới xem được
+    if (room.owner_id != user_id) {
+        pthread_mutex_unlock(&mutex);
+        msg.type = GET_ROOM_STATISTICS;
+        strcpy(msg.value, "-1\nNOT_OWNER");
+        msg.length = strlen(msg.value);
+        send(conn_fd, &msg, sizeof(Message), 0);
+        return GET_ROOM_STATISTICS;
+    }
+    
+    memset(msg.value, 0, sizeof(msg.value));
+    
+    // Lấy tất cả kết quả bài thi của phòng này
+    sprintf(query, 
+        "SELECT ct.id, u.username, ct.score, ct.total_questions, ct.completed_at "
+        "FROM completed_tests ct "
+        "JOIN users u ON ct.user_id = u.id "
+        "WHERE ct.room_id = %d "
+        "ORDER BY ct.completed_at DESC",
+        room_id);
+    
+    execute_query(query);
+    res = mysql_store_result(conn);
+    
+    int total_records = mysql_num_rows(res);
+    
+    offset = snprintf(msg.value, BUFF_SIZE, "%d\n", total_records);
+    
+    while ((row = mysql_fetch_row(res)) != NULL && offset < BUFF_SIZE - 1)
+    {
+        // Format: id|username|score|total|completed_at
+        int written = snprintf(
+            msg.value + offset,
+            BUFF_SIZE - offset,
+            "%s|%s|%s|%s|%s\n",
+            row[0], row[1], row[2], row[3], row[4]);
+        
+        if (written < 0 || written >= BUFF_SIZE - offset)
+            break;
+        
+        offset += written;
+    }
+    
+    mysql_free_result(res);
+    pthread_mutex_unlock(&mutex);
+    
+    msg.type = GET_ROOM_STATISTICS;
+    sprintf(msg.data_type, "string");
+    msg.length = strlen(msg.value);
+    
+    send(conn_fd, &msg, sizeof(Message), 0);
+    printf("[%d]: Room statistics requested for room %d\n", conn_fd, room_id);
+    return GET_ROOM_STATISTICS;
+}
+
+// Handler lấy lịch sử thi của user
+int handle_user_history_request(int conn_fd)
+{
+    Message msg;
+    MYSQL_RES *res;
+    MYSQL_ROW row;
+    char query[1024];
+    int offset = 0;
+    
+    Client *cli = find_client(conn_fd);
+    if (cli == NULL || cli->login_status != AUTH)
+    {
+        msg.type = GET_USER_HISTORY;
+        strcpy(msg.value, "0\n");
+        msg.length = strlen(msg.value);
+        send(conn_fd, &msg, sizeof(Message), 0);
+        return GET_USER_HISTORY;
+    }
+    
+    pthread_mutex_lock(&mutex);
+    
+    int user_id = get_user_id_by_username(cli->login_account);
+    memset(msg.value, 0, sizeof(msg.value));
+    
+    // Lấy lịch sử thi của user
+    sprintf(query, 
+        "SELECT ct.id, r.room_code, ct.score, ct.total_questions, ct.completed_at "
+        "FROM completed_tests ct "
+        "JOIN rooms r ON ct.room_id = r.id "
+        "WHERE ct.user_id = %d "
+        "ORDER BY ct.completed_at DESC",
+        user_id);
+    
+    execute_query(query);
+    res = mysql_store_result(conn);
+    
+    int total_records = mysql_num_rows(res);
+    
+    offset = snprintf(msg.value, BUFF_SIZE, "%d\n", total_records);
+    
+    while ((row = mysql_fetch_row(res)) != NULL && offset < BUFF_SIZE - 1)
+    {
+        // Format: id|room_code|score|total|completed_at
+        int written = snprintf(
+            msg.value + offset,
+            BUFF_SIZE - offset,
+            "%s|%s|%s|%s|%s\n",
+            row[0], row[1], row[2], row[3], row[4]);
+        
+        if (written < 0 || written >= BUFF_SIZE - offset)
+            break;
+        
+        offset += written;
+    }
+    
+    mysql_free_result(res);
+    pthread_mutex_unlock(&mutex);
+    
+    msg.type = GET_USER_HISTORY;
+    sprintf(msg.data_type, "string");
+    msg.length = strlen(msg.value);
+    
+    send(conn_fd, &msg, sizeof(Message), 0);
+    printf("[%d]: User history requested\n", conn_fd);
+    return GET_USER_HISTORY;
+}
+
 void *thread_start(void *client_fd)
 {
   pthread_detach(pthread_self());
@@ -1698,6 +1874,14 @@ void *thread_start(void *client_fd)
       case TIME_REMAIN:
         printf("[%d]: %s request time remaining\n", conn_fd, cli->login_account);
         handle_time_remain_request(conn_fd, msg.value);
+        break;
+      case GET_ROOM_STATISTICS:
+        printf("[%d]: %s request room statistics\n", conn_fd, cli->login_account);
+        handle_room_statistics_request(conn_fd, msg.value);
+        break;
+      case GET_USER_HISTORY:
+        printf("[%d]: %s request user history\n", conn_fd, cli->login_account);
+        handle_user_history_request(conn_fd);
         break;
       case LOGOUT:
         cli->login_status = UN_AUTH;

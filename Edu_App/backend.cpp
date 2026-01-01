@@ -138,6 +138,16 @@ QVariantList BackEnd::getQuestionList() const
     return question_list;
 }
 
+QVariantList BackEnd::getRoomStatistics() const
+{
+    return room_statistics;
+}
+
+QVariantList BackEnd::getUserHistory() const
+{
+    return user_history;
+}
+
 QVariant BackEnd::getRoomDetail() const
 {
     return room_detail;
@@ -661,13 +671,14 @@ void BackEnd::room_details(QString room_id)
     int time_remain = 0;
     char room_code[50] = {0};
     int is_public = 0;
+    int is_owner = 0;
 
     // Parsing an toàn hơn: hỗ trợ cả format cũ và mới
     // Format cũ: total_time:%d questions:%d isStoped:%d time_remain:%d
-    // Format mới: ... code:%s public:%d
+    // Format mới: ... code:%s public:%d owner:%d
     
-    int parsed = sscanf(msg.value, "total_time:%d questions:%d isStoped:%d time_remain:%d code:%s public:%d", 
-               &total_time, &number_of_questions, &isStoped, &time_remain, room_code, &is_public);
+    int parsed = sscanf(msg.value, "total_time:%d questions:%d isStoped:%d time_remain:%d code:%s public:%d owner:%d", 
+               &total_time, &number_of_questions, &isStoped, &time_remain, room_code, &is_public, &is_owner);
 
     if (parsed >= 4)
     {
@@ -677,6 +688,7 @@ void BackEnd::room_details(QString room_id)
       printf("Bi tam dung: %d\n", isStoped);
       
       if (parsed >= 5) printf("Room Code: %s\n", room_code);
+      if (parsed >= 7) printf("Is Owner: %d\n", is_owner);
     }
     else
     {
@@ -689,6 +701,7 @@ void BackEnd::room_details(QString room_id)
     roomDetailMap["time_remain"] = time_remain;
     roomDetailMap["room_code"] = QString(room_code); 
     roomDetailMap["is_public"] = is_public;
+    roomDetailMap["is_owner"] = is_owner;
     room_detail = roomDetailMap;
     emit roomDetailChanged();
 }
@@ -820,6 +833,103 @@ void BackEnd::resume_test(int room_id){
 
     pthread_t tid;
     pthread_create(&tid, NULL, thread_recv, NULL);
+}
+
+void BackEnd::getRoomStatisticsData(QString roomId)
+{
+    Message msg;
+    memset(&msg, 0, sizeof(Message));
+    msg.type = GET_ROOM_STATISTICS;
+    strcpy(msg.data_type, "int");
+    sprintf(msg.value, "%s", roomId.toStdString().c_str());
+    msg.length = strlen(msg.value);
+
+    if (send(sockfd, &msg, sizeof(Message), 0) < 0) {
+        printf("Send failed\n");
+        return;
+    }
+
+    if (recv(sockfd, &msg, sizeof(Message), 0) < 0) {
+        printf("Receive failed\n");
+        return;
+    }
+
+    while (msg.type != GET_ROOM_STATISTICS) {
+        if (recv(sockfd, &msg, sizeof(Message), 0) < 0) return;
+    }
+
+    int total_records = atoi(msg.value);
+    char *details = strchr(msg.value, '\n');
+
+    room_statistics.clear();
+    
+    if (total_records > 0 && details != NULL) {
+        details++;
+        QString data = QString::fromUtf8(details);
+        QStringList lines = data.split('\n', Qt::SkipEmptyParts);
+        
+        for (const QString &line : lines) {
+            QStringList parts = line.split('|');
+            if (parts.size() >= 5) {
+                QVariantMap record;
+                record["id"] = parts[0];
+                record["username"] = parts[1];
+                record["score"] = parts[2].toInt();
+                record["total"] = parts[3].toInt();
+                record["completed_at"] = parts[4];
+                room_statistics.append(record);
+            }
+        }
+    }
+    emit roomStatisticsChanged();
+}
+
+void BackEnd::getUserHistoryData()
+{
+    Message msg;
+    memset(&msg, 0, sizeof(Message));
+    msg.type = GET_USER_HISTORY;
+    strcpy(msg.data_type, "none");
+    msg.length = 0;
+
+    if (send(sockfd, &msg, sizeof(Message), 0) < 0) {
+        printf("Send failed\n");
+        return;
+    }
+
+    if (recv(sockfd, &msg, sizeof(Message), 0) < 0) {
+        printf("Receive failed\n");
+        return;
+    }
+
+    while (msg.type != GET_USER_HISTORY) {
+        if (recv(sockfd, &msg, sizeof(Message), 0) < 0) return;
+    }
+
+    int total_records = atoi(msg.value);
+    char *details = strchr(msg.value, '\n');
+
+    user_history.clear();
+    
+    if (total_records > 0 && details != NULL) {
+        details++;
+        QString data = QString::fromUtf8(details);
+        QStringList lines = data.split('\n', Qt::SkipEmptyParts);
+        
+        for (const QString &line : lines) {
+            QStringList parts = line.split('|');
+            if (parts.size() >= 5) {
+                QVariantMap record;
+                record["id"] = parts[0];
+                record["room_code"] = parts[1];
+                record["score"] = parts[2].toInt();
+                record["total"] = parts[3].toInt();
+                record["completed_at"] = parts[4];
+                user_history.append(record);
+            }
+        }
+    }
+    emit userHistoryChanged();
 }
 
 // void BackEnd::getTimeRemain(int room_id)

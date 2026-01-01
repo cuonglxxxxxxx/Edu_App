@@ -92,3 +92,15 @@ CREATE TABLE user_answers (
     FOREIGN KEY (question_order) REFERENCES questions(id) ON DELETE CASCADE,
     UNIQUE KEY unique_answer (session_id, question_order)
 );
+
+-- 8. Bảng Completed Tests (Lưu kết quả các bài thi đã hoàn thành)
+CREATE TABLE completed_tests (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    room_id INT NOT NULL,
+    user_id INT NOT NULL,
+    score INT NOT NULL DEFAULT 0,
+    total_questions INT NOT NULL,
+    completed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);

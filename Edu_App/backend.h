@@ -33,6 +33,8 @@ public:
     Q_PROPERTY(QVariantList room_list READ getRoomList NOTIFY roomListChanged);
     Q_PROPERTY(QVariantList topic_list READ getTopicList NOTIFY topicListChanged);
     Q_PROPERTY(QVariantList question_list READ getQuestionList NOTIFY questionListChanged);
+    Q_PROPERTY(QVariantList room_statistics READ getRoomStatistics NOTIFY roomStatisticsChanged);
+    Q_PROPERTY(QVariantList user_history READ getUserHistory NOTIFY userHistoryChanged);
     Q_PROPERTY(QVariant room_detail READ getRoomDetail NOTIFY roomDetailChanged);
     Q_PROPERTY(QString question READ getQuestion NOTIFY questionChanged);
     Q_PROPERTY(QString a READ getA NOTIFY aChanged);
@@ -51,6 +53,8 @@ public:
     QVariantList getRoomList() const;
     QVariantList getTopicList() const;
     QVariantList getQuestionList() const;
+    QVariantList getRoomStatistics() const;
+    QVariantList getUserHistory() const;
     QVariant getRoomDetail() const;
     QString getQuestion();
     QString getA();
@@ -92,6 +96,8 @@ public:
     Q_INVOKABLE void choiceQuestion(QString question_id);
     Q_INVOKABLE void endTest();
     Q_INVOKABLE void stopTest(int times);
+    Q_INVOKABLE void getRoomStatisticsData(QString roomId);
+    Q_INVOKABLE void getUserHistoryData();
     // Q_INVOKABLE void getTimeRemain(int session_id);
 
 signals:
@@ -110,6 +116,8 @@ signals:
     void roomListChanged();
     void topicListChanged();
     void questionListChanged();
+    void roomStatisticsChanged();
+    void userHistoryChanged();
     void roomDetailChanged();
     void questionChanged();
     void aChanged();
@@ -127,5 +135,7 @@ private:
     QVariantList room_list;
     QVariantList topic_list;
     QVariantList question_list;
+    QVariantList room_statistics;
+    QVariantList user_history;
 };
 #endif // BACKEND_H

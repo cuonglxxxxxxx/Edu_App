@@ -15,6 +15,7 @@ Page {
     property int number_of_questions: backEnd.room_detail.number_of_questions
     property int time_remain:backEnd.room_detail.time_remain
     property int isStoped: backEnd.room_detail.isStoped
+    property int isOwner: backEnd.room_detail.is_owner || 0
 
     Component.onCompleted: {
         backEnd.room_details(room_id)
@@ -30,6 +31,7 @@ Page {
             roomDetailPage.number_of_questions = detail.number_of_questions
             roomDetailPage.isStoped = detail.isStoped
             roomDetailPage.time_remain = detail.time_remain
+            roomDetailPage.isOwner = detail.is_owner || 0
             
             if (detail.room_code !== undefined) {
                 roomDetailPage.room_code = detail.room_code
@@ -169,6 +171,22 @@ Page {
                         "time_remain": total_time,
                         "total_time": total_time,
                         "number_of_questions": number_of_questions,
+                        "backEnd": backEnd
+                    })
+                }
+            }
+
+            // Nút xem thống kê (chỉ hiện với người tạo phòng)
+            MenuButton {
+                Layout.fillWidth: true
+                text: "📊 View Statistics"
+                buttonColor: "#9C27B0"
+                visible: isOwner === 1
+                onClick: {
+                    stackView.push("RoomStatisticsPage.qml", {
+                        "stackView": stackView,
+                        "room_id": room_id,
+                        "room_code": room_code,
                         "backEnd": backEnd
                     })
                 }

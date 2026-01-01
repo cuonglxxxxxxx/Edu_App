@@ -77,6 +77,14 @@ Page {
         }
 
         MenuButton {
+            id: myHistoryButton
+            text: "📊 Test History"
+            width: 400
+
+            onClicked: btnHistoryClick()
+        }
+
+        MenuButton {
             id: logOutButton
             text: "Log Out"
             width: 400
@@ -98,6 +106,13 @@ Page {
     function btn3Click() {
         backEnd.list_topics()
         stackView.push("ListTopics.qml", { "backEnd": backEnd })
+    }
+
+    function btnHistoryClick() {
+        stackView.push("UserHistoryPage.qml", { 
+            "stackView": stackView,
+            "backEnd": backEnd 
+        })
     }
 
     function btn4Click() {
