@@ -47,7 +47,7 @@ Page {
             }
 
             Text {
-                text: "Danh sách câu"
+                text: "Danh sách câu hỏi"
                 font.pixelSize: 22
                 font.bold: true
                 color: "black"
@@ -159,7 +159,7 @@ Page {
             }
 
             MenuButton {
-                text: "Submit Answer"
+                text: "Nộp câu trả lời"
                 width: 300
                 // Logic cũ: luôn hiện. Logic thêm: chỉ enabled khi đã chọn.
                 enabled: chosenAnswer !== ""
@@ -178,7 +178,7 @@ Page {
             Item { height: 20; width: 1 }
 
             MenuButton {
-                text: "End Test"
+                text: "Nộp bài thi"
                 width: 300
                 onClicked: {
                     console.log("Action: End Test")
@@ -193,7 +193,7 @@ Page {
             }
 
             MenuButton {
-                text: "Stop test"
+                text: "Tạm dừng"
                 width: 300
                 onClicked: {
                     console.log("Action: Stop Test (Pause)")

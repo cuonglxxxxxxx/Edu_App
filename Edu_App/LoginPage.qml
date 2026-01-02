@@ -21,7 +21,7 @@ Page {
 
         // Title
         Text {
-            text: "Login"
+            text: "Đăng nhập"
             font.pixelSize: 30
             font.bold: true
             horizontalAlignment: Text.AlignHCenter
@@ -31,7 +31,7 @@ Page {
         // Username Field
         TextField {
             id: loginUsername
-            placeholderText: "User name"
+            placeholderText: "Tên đăng nhập"
             width: 400
             height: 40
             font.pixelSize: 16
@@ -43,7 +43,7 @@ Page {
 
             TextField {
                 id: loginPassword
-                placeholderText: "Password"
+                placeholderText: "Mật khẩu"
                 width: 400
                 height: 40
                 font.pixelSize: 16
@@ -53,7 +53,7 @@ Page {
             // CheckBox show / hide password
             CheckBox {
                 id: pwCheck
-                text: "Show password"
+                text: "Hiện mật khẩu"
                 checked: false
 
                 onCheckedChanged: {
@@ -64,14 +64,14 @@ Page {
 
         // Login Button
         MenuButton {
-            text: "Login"
+            text: "Đăng nhập"
             width: 400
             onClicked: {
                 if (loginUsername.text === "" || loginPassword.text === "") {
-                    notifyErrPopup.popMessage = "Please fill full"
+                    notifyErrPopup.popMessage = "Vui lòng điền đầy đủ"
                     notifyErrPopup.open()
                 } else {
-                    waitPopup.popMessage = "LogIn..."
+                    waitPopup.popMessage = "Đang đăng nhập..."
                     waitPopup.open()
 
                     act = "login"
@@ -82,7 +82,7 @@ Page {
 
         // Register Button
         MenuButton {
-            text: "SignUp"
+            text: "Đăng ký"
             width: 400
             onClicked: {
                 stackView.push("SignUpPage.qml", { "backEnd": backEnd })
@@ -91,7 +91,7 @@ Page {
 
         // Back Button
         MenuButton {
-            text: "Back"
+            text: "Quay lại"
             width: 400
             onClicked: {
                 backEnd.disconnectToServer()

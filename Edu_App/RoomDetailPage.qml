@@ -179,7 +179,7 @@ Page {
             // Nút xem thống kê (chỉ hiện với người tạo phòng)
             MenuButton {
                 Layout.fillWidth: true
-                text: "📊 View Statistics"
+                text: "📊 Xem thống kê"
                 buttonColor: "#9C27B0"
                 visible: isOwner === 1
                 onClick: {

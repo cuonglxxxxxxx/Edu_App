@@ -37,7 +37,7 @@ Page {
         visible: showMenuMain
 
         Text {
-            text: "Welcome, " + backEnd.user_name
+            text: "Xin chào, " + backEnd.user_name
             font.pixelSize: 26
             font.bold: true
             color: "black"
@@ -47,7 +47,7 @@ Page {
 
         MenuButton {
             id: newRoomButton
-            text: "New Room"
+            text: "Tạo phòng mới"
             width: 400
 
             onClicked: btn1Click()
@@ -55,14 +55,14 @@ Page {
 
         MenuButton {
             id: joinRoomButton
-            text: "Join Room"
+            text: "Vào phòng"
             width: 400
             onClicked: joinRoomPopup.open()
         }
 
         MenuButton {
             id: lisRoomButton
-            text: "List Room"
+            text: "Danh sách phòng"
             width: 400
 
             onClicked: btn2Click()
@@ -70,7 +70,7 @@ Page {
 
         MenuButton {
             id: myTopicsButton
-            text: "My Topics"
+            text: "Chủ đề của tôi"
             width: 400
 
             onClicked: btn3Click()
@@ -78,7 +78,7 @@ Page {
 
         MenuButton {
             id: myHistoryButton
-            text: "📊 Test History"
+            text: "📊 Lịch sử thi"
             width: 400
 
             onClicked: btnHistoryClick()
@@ -86,7 +86,7 @@ Page {
 
         MenuButton {
             id: logOutButton
-            text: "Log Out"
+            text: "Đăng xuất"
             width: 400
 
             onClicked: btn4Click()

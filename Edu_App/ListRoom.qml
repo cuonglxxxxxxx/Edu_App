@@ -50,9 +50,9 @@ Page {
                     anchors.verticalCenter: parent.verticalCenter
 
                     Text { text: "ID: " + modelData.id;       font.pixelSize: 16 }
-                    Text { text: "Status: " + modelData.status; font.pixelSize: 16 }
-                    Text { text: "Public: " + modelData.isPublic; font.pixelSize: 16 }
-                    Text { text: "Players: " + modelData.players; font.pixelSize: 16 }
+                    Text { text: "Trạng thái: " + modelData.status; font.pixelSize: 16 }
+                    Text { text: "Công khai: " + modelData.isPublic; font.pixelSize: 16 }
+                    Text { text: "Người chơi: " + modelData.players; font.pixelSize: 16 }
                 }
 
                 // ==== BUTTON DETAILS (BÊN PHẢI) ====
@@ -69,7 +69,7 @@ Page {
 
                     Text {
                         anchors.centerIn: parent
-                        text: "Details"
+                        text: "Chi tiết"
                         color: "white"
                         font.pixelSize: 16
                         font.bold: true
@@ -98,7 +98,7 @@ Page {
 
 
         MenuButton {
-            text: "Back"
+            text: "Quay lại"
             width: 400
             onClicked: stackView.pop()
         }

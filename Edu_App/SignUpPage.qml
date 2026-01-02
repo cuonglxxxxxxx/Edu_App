@@ -20,7 +20,7 @@ Page {
         anchors.centerIn: parent
 
         Text {
-            text: "Sign Up"
+            text: "Đăng ký"
             font.pixelSize: 30
             font.bold: true
             horizontalAlignment: Text.AlignHCenter
@@ -29,7 +29,7 @@ Page {
 
         TextField {
             id: registerUsername
-            placeholderText: "User name"
+            placeholderText: "Tên đăng nhập"
             width: 400
             height: 40
             font.pixelSize: 16
@@ -40,7 +40,7 @@ Page {
 
             TextField {
                 id: registerPassword
-                placeholderText: "Password"
+                placeholderText: "Mật khẩu"
                 width: 400
                 height: 40
                 font.pixelSize: 16
@@ -48,7 +48,7 @@ Page {
             }
 
             CheckBox {
-                text: "Show password"
+                text: "Hiện mật khẩu"
                 checked: false
                 onCheckedChanged: isShowPassword = checked
             }
@@ -59,7 +59,7 @@ Page {
 
             TextField {
                 id: registerPassword2
-                placeholderText: "Confirm password"
+                placeholderText: "Xác nhận mật khẩu"
                 width: 400
                 height: 40
                 font.pixelSize: 16
@@ -67,7 +67,7 @@ Page {
             }
 
             CheckBox {
-                text: "Show password"
+                text: "Hiện mật khẩu"
                 checked: false
                 onCheckedChanged: isShowPassword2 = checked
             }
@@ -77,7 +77,7 @@ Page {
 
         // BUTTON: SIGN UP
         MenuButton {
-            text: "Sign Up"
+            text: "Đăng ký"
             width: 400
 
             onClicked: {
@@ -85,15 +85,15 @@ Page {
                     registerPassword.text === "" ||
                     registerPassword2.text === "")
                 {
-                    notifyErrPopup.popMessage = "Please fill full"
+                    notifyErrPopup.popMessage = "Vui lòng điền đầy đủ"
                     notifyErrPopup.open()
                 }
                 else if (registerPassword.text !== registerPassword2.text) {
-                    notifyErrPopup.popMessage = "Wrong password"
+                    notifyErrPopup.popMessage = "Mật khẩu không khớp"
                     notifyErrPopup.open()
                 }
                 else {
-                    waitPopup.popMessage = "SignUp ..."
+                    waitPopup.popMessage = "Đang đăng ký..."
                     waitPopup.open()
                     act = "signup"
                     backEnd.signUp(registerUsername.text, registerPassword.text)

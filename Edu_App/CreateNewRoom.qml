@@ -126,7 +126,7 @@ Page {
                         width: parent.width; spacing: 10
                         RowLayout {
                             Text { text: "Chế độ:"; font.bold: true }
-                            ComboBox { id: typeCombo; Layout.fillWidth: true; model: ["Công khai (Public)", "Riêng tư (Private)"] }
+                            ComboBox { id: typeCombo; Layout.fillWidth: true; model: ["Công khai", "Riêng tư"] }
                         }
                         RowLayout {
                             Text { text: "Thời gian:"; font.bold: true }
@@ -165,7 +165,7 @@ Page {
                                 }
 
                             Text { 
-                                text: (model.mode === "R" ? "[Random] " : "[Manual] ") + model.count + " câu"
+                                text: (model.mode === "R" ? "[Ngẫu nhiên] " : "[Tự chọn] ") + model.count + " câu"
                                 color: "#1E88E5"; font.bold: true 
                             }
                         }

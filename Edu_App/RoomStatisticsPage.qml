@@ -26,7 +26,7 @@ Page {
 
         // Header
         Text {
-            text: "ROOM STATISTICS"
+            text: "THỐNG KÊ PHÒNG"
             font.pixelSize: 28
             font.bold: true
             color: "#2E3A59"
@@ -34,7 +34,7 @@ Page {
         }
 
         Text {
-            text: "Room Code: " + (room_code !== "" ? room_code : room_id)
+            text: "Mã phòng: " + (room_code !== "" ? room_code : room_id)
             font.pixelSize: 18
             color: "#555"
             Layout.alignment: Qt.AlignHCenter
@@ -63,7 +63,7 @@ Page {
                         anchors.horizontalCenter: parent.horizontalCenter
                     }
                     Text {
-                        text: "Tests Taken"
+                        text: "Lượt thi"
                         font.pixelSize: 14
                         color: "#666"
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -91,7 +91,7 @@ Page {
                         anchors.horizontalCenter: parent.horizontalCenter
                     }
                     Text {
-                        text: "Average"
+                        text: "Trung bình"
                         font.pixelSize: 14
                         color: "#666"
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -117,7 +117,7 @@ Page {
                         anchors.horizontalCenter: parent.horizontalCenter
                     }
                     Text {
-                        text: "Highest"
+                        text: "Cao nhất"
                         font.pixelSize: 14
                         color: "#666"
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -140,7 +140,7 @@ Page {
                 spacing: 10
 
                 Text {
-                    text: "Score Distribution"
+                    text: "Phân bố điểm số"
                     font.pixelSize: 16
                     font.bold: true
                     color: "#333"
@@ -207,7 +207,7 @@ Page {
                 spacing: 10
 
                 Text {
-                    text: "Detailed Results"
+                    text: "Kết quả chi tiết"
                     font.pixelSize: 16
                     font.bold: true
                     color: "#333"
@@ -236,7 +236,7 @@ Page {
                         }
                         Text {
                             width: parent.width * 0.25
-                            text: "User"
+                            text: "Người dùng"
                             font.bold: true
                             font.pixelSize: 14
                             color: "#333"
@@ -244,7 +244,7 @@ Page {
                         }
                         Text {
                             width: parent.width * 0.2
-                            text: "Score"
+                            text: "Điểm"
                             font.bold: true
                             font.pixelSize: 14
                             color: "#333"
@@ -253,7 +253,7 @@ Page {
                         }
                         Text {
                             width: parent.width * 0.15
-                            text: "Rate"
+                            text: "Tỉ lệ"
                             font.bold: true
                             font.pixelSize: 14
                             color: "#333"
@@ -262,7 +262,7 @@ Page {
                         }
                         Text {
                             width: parent.width * 0.3
-                            text: "Time"
+                            text: "Thời gian"
                             font.bold: true
                             font.pixelSize: 14
                             color: "#333"
@@ -352,7 +352,7 @@ Page {
                     // Empty state
                     Text {
                         anchors.centerIn: parent
-                        text: "No completed tests yet"
+                        text: "Chưa có lượt thi nào hoàn thành"
                         font.pixelSize: 16
                         color: "#999"
                         visible: backEnd.room_statistics.length === 0
@@ -365,7 +365,7 @@ Page {
         MenuButton {
             Layout.fillWidth: true
             Layout.preferredHeight: 50
-            text: "Back"
+            text: "Quay lại"
             buttonColor: "#757575"
             onClick: stackView.pop()
         }

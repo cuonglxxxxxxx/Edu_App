@@ -38,7 +38,7 @@ Page {
 
         MenuButton {
             width: 400
-            text: "Menu"
+            text: "Về trang chủ"
             onClicked: {
                 // stackView.pop(stackView.homePage)
                 // Since ExamPage used replace(), the previous item is RoomDetailPage

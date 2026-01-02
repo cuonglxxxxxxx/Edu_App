@@ -16,9 +16,9 @@ Page{
         anchors.centerIn: parent
 
         MenuButton {
-            text: "Start"
+            text: "Bắt đầu"
             onClicked: {
-                waitPopup.popMessage = "Connecting to server ..."
+                waitPopup.popMessage = "Đang kết nối đến máy chủ ..."
                 waitPopup.open()
                 act = "connect2server"
                 backEnd.connectToServer()
@@ -26,7 +26,7 @@ Page{
         }
 
         MenuButton {
-            text: "Quit"
+            text: "Thoát"
             onClicked: {
                 Qt.quit()
             }

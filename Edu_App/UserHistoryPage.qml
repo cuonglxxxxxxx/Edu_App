@@ -24,7 +24,7 @@ Page {
 
         // Header
         Text {
-            text: "TEST HISTORY"
+            text: "LỊCH SỬ THI"
             font.pixelSize: 28
             font.bold: true
             color: "#2E3A59"
@@ -32,7 +32,7 @@ Page {
         }
 
         Text {
-            text: "Hello, " + backEnd.user_name
+            text: "Xin chào, " + backEnd.user_name
             font.pixelSize: 18
             color: "#555"
             Layout.alignment: Qt.AlignHCenter
@@ -61,7 +61,7 @@ Page {
                         anchors.horizontalCenter: parent.horizontalCenter
                     }
                     Text {
-                        text: "Tests Taken"
+                        text: "Lượt thi"
                         font.pixelSize: 14
                         color: "#666"
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -89,7 +89,7 @@ Page {
                         anchors.horizontalCenter: parent.horizontalCenter
                     }
                     Text {
-                        text: "Average score"
+                        text: "Điểm trung bình"
                         font.pixelSize: 14
                         color: "#666"
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -115,7 +115,7 @@ Page {
                         anchors.horizontalCenter: parent.horizontalCenter
                     }
                     Text {
-                        text: "Best score"
+                        text: "Điểm cao nhất"
                         font.pixelSize: 14
                         color: "#666"
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -141,7 +141,7 @@ Page {
                         anchors.horizontalCenter: parent.horizontalCenter
                     }
                     Text {
-                        text: "Pass rate"
+                        text: "Tỉ lệ đạt"
                         font.pixelSize: 14
                         color: "#666"
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -164,7 +164,7 @@ Page {
                 spacing: 10
 
                 Text {
-                    text: "10 most recent tests"
+                    text: "10 bài thi gần nhất"
                     font.pixelSize: 16
                     font.bold: true
                     color: "#333"
@@ -259,7 +259,7 @@ Page {
                 spacing: 10
 
                 Text {
-                    text: "History list"
+                    text: "Danh sách lịch sử"
                     font.pixelSize: 16
                     font.bold: true
                     color: "#333"
@@ -288,7 +288,7 @@ Page {
                         }
                         Text {
                             width: parent.width * 0.2
-                            text: "Room Code"
+                            text: "Mã phòng"
                             font.bold: true
                             font.pixelSize: 14
                             color: "#333"
@@ -296,7 +296,7 @@ Page {
                         }
                         Text {
                             width: parent.width * 0.2
-                            text: "Score"
+                            text: "Điểm số"
                             font.bold: true
                             font.pixelSize: 14
                             color: "#333"
@@ -305,7 +305,7 @@ Page {
                         }
                         Text {
                             width: parent.width * 0.2
-                            text: "Rate"
+                            text: "Tỉ lệ"
                             font.bold: true
                             font.pixelSize: 14
                             color: "#333"
@@ -314,7 +314,7 @@ Page {
                         }
                         Text {
                             width: parent.width * 0.3
-                            text: "Time"
+                            text: "Thời gian"
                             font.bold: true
                             font.pixelSize: 14
                             color: "#333"
@@ -426,13 +426,13 @@ Page {
                             anchors.horizontalCenter: parent.horizontalCenter
                         }
                         Text {
-                            text: "You haven't taken any tests yet!"
+                            text: "Bạn chưa tham gia bài thi nào!"
                             font.pixelSize: 16
                             color: "#999"
                             anchors.horizontalCenter: parent.horizontalCenter
                         }
                         Text {
-                            text: "Let join a test to get started"
+                            text: "Hãy tham gia một bài thi để bắt đầu"
                             font.pixelSize: 14
                             color: "#AAA"
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -446,7 +446,7 @@ Page {
         MenuButton {
             Layout.fillWidth: true
             Layout.preferredHeight: 50
-            text: "Back"
+            text: "Quay lại"
             buttonColor: "#757575"
             onClick: stackView.pop()
         }

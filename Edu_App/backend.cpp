@@ -26,7 +26,7 @@ void *thread_recv(void *arg)
         recvBytes = recv(sockfd, &msg, sizeof(msg), 0);
         if (recvBytes < 0)
         {
-            perror("The server terminated prematurely\n");
+            perror("Server da ngat ket noi dot ngot\n");
             exit(0);
             return NULL;
         }
@@ -310,7 +310,7 @@ void BackEnd::new_room(QString isPublic, QString topicSelection, int total_time)
     sendBytes = send(sockfd, &msg, sizeof(Message), 0);
     if (sendBytes < 0)
     {
-        perror("The server terminated prematurely");
+        perror("Server da ngat ket noi dot ngot");
         exit(0);
         return;
     }
@@ -318,7 +318,7 @@ void BackEnd::new_room(QString isPublic, QString topicSelection, int total_time)
     // Đọc phản hồi để tránh tồn đọng gói tin làm lệch các lệnh sau
     if (recv(sockfd, &msg, sizeof(Message), 0) < 0)
     {
-        printf("Receive failed\n");
+        printf("Nhan du lieu that bai\n");
         return;
     }
 }
@@ -539,13 +539,13 @@ void BackEnd::joinRoomByCode(QString roomCode)
     msg.length = strlen(msg.value);
 
     if (send(sockfd, &msg, sizeof(Message), 0) < 0) {
-        emit joinRoomFailed("Connection error");
+        emit joinRoomFailed("Lỗi kết nối");
         return;
     }
 
     int bytesReceived = recv(sockfd, &msg, sizeof(Message), 0);
     if (bytesReceived <= 0) {
-        emit joinRoomFailed("Server disconnected");
+        emit joinRoomFailed("Mất kết nối máy chủ");
         return;
     }
 

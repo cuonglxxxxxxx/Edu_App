@@ -177,7 +177,7 @@ Page {
             anchors.margins: 20
             Text { text: "Tạo chủ đề mới"; font.bold: true; font.pixelSize: 20; Layout.alignment: Qt.AlignHCenter }
             TextField { id: newTopicName; placeholderText: "Tên chủ đề"; Layout.fillWidth: true; selectByMouse: true }
-            CheckBox { id: isPublicCheck; text: "Công khai (Public)" }
+            CheckBox { id: isPublicCheck; text: "Công khai" }
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
                 spacing: 20
@@ -222,7 +222,7 @@ Page {
             }
             CheckBox { 
                 id: editPublicCheck
-                text: "Công khai (Public)"
+                text: "Công khai"
                 checked: editTopicPopup.isPublic
             }
             RowLayout {

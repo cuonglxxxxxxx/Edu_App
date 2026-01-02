@@ -44,7 +44,7 @@ Page {
 
                 CheckBox {
                     id: isPublicCheck
-                    text: "Công khai (Public)"
+                    text: "Công khai"
                     font.pixelSize: 16
                 }
             }
