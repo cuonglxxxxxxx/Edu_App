@@ -182,7 +182,7 @@ int handle_room_statistics_request(int conn_fd, char msg_data[BUFF_SIZE]);
 int handle_user_history_request(int conn_fd);
 int save_completed_test(int room_id, int user_id, int score, int total_questions);
 int handle_test_request(int conn_fd, char msg_data[BUFF_SIZE],int isResume);
-int handle_do_test(Message msg, int conn_fd, Question *question, int id, int total_questions, int session_id,int ques_order);
+int handle_do_test(Message msg, int conn_fd, Question *question, int id, int total_questions, int session_id, int ques_order, int room_id);
 int get_point(int session_id);
 
 
@@ -942,11 +942,11 @@ recvLabel:
     {
     case OVER_TIME:
     case CHOICE_ANSWER:
-      re = handle_do_test(msg, conn_fd, &questions, ques_id, number_of_questions, session_id, ques_id + 1);
+      re = handle_do_test(msg, conn_fd, &questions, ques_id, number_of_questions, session_id, ques_id + 1, room_id);
       if(re == 0) continue;
       return 0;
     case CHANGE_QUESTION:
-      handle_do_test(msg, conn_fd, &questions, ques_id, number_of_questions, session_id, ques_id + 1);
+      handle_do_test(msg, conn_fd, &questions, ques_id, number_of_questions, session_id, ques_id + 1, room_id);
       ques_id--;
       goto initQuestion;
     case CHOICE_QUESTION:
@@ -960,10 +960,10 @@ recvLabel:
         }
       }
     case END:
-      handle_do_test(msg, conn_fd, &questions, ques_id, number_of_questions, session_id, ques_id + 1);
+      handle_do_test(msg, conn_fd, &questions, ques_id, number_of_questions, session_id, ques_id + 1, room_id);
       return 0;
     case STOP_TEST:
-      handle_do_test(msg, conn_fd, &questions, ques_id, number_of_questions, session_id, ques_id + 1);
+      handle_do_test(msg, conn_fd, &questions, ques_id, number_of_questions, session_id, ques_id + 1, room_id);
       return 0;
     default:
       break;
@@ -1019,7 +1019,7 @@ int get_point(int session_id){
   return point;
 }
 
-int handle_do_test(Message msg, int conn_fd, Question *question, int id, int total_questions,int session_id, int ques_order){
+int handle_do_test(Message msg, int conn_fd, Question *question, int id, int total_questions, int session_id, int ques_order, int room_id){
   char str[100];
   char answer;
 
@@ -1036,7 +1036,6 @@ int handle_do_test(Message msg, int conn_fd, Question *question, int id, int tot
       Client *cli = find_client(conn_fd);
       if (cli != NULL) {
           int user_id = get_user_id_by_username(cli->login_account);
-          int room_id = cli->room_id;
           save_completed_test(room_id, user_id, point, total_questions);
       }
       
@@ -1045,7 +1044,7 @@ int handle_do_test(Message msg, int conn_fd, Question *question, int id, int tot
       sprintf(str,"%d",point);
       strcpy(msg.value,str);
       send(conn_fd, &msg, sizeof(msg), 0);
-      printf("[%d]: User submit test\n", conn_fd);
+      printf("[%d]: User submit test, score: %d/%d\n", conn_fd, point, total_questions);
     }
     break;
   case CHOICE_ANSWER:

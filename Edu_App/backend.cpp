@@ -57,23 +57,35 @@ void *thread_recv(void *arg)
             break;
             case END:
             {
+                printf("[LOG] Received END message from server\n");
+                
+                // Kiểm tra instance trước khi truy cập
+                if (BackEnd::instance == nullptr) {
+                    printf("[ERROR] BackEnd instance is null!\n");
+                    return NULL;
+                }
+                
                 // Thử tách token (dù server gửi "10" hay "10|" đều chạy được)
                 char* p = strtok(msg.value, "|");
 
                 if (p != NULL) {
-                    BackEnd::instance->point = p;
+                    BackEnd::instance->point = QString::fromUtf8(p);
+                    printf("[LOG] Score received: %s\n", p);
                 } else {
                     // Nếu tách lỗi, gán mặc định "0" để không bị crash
                     BackEnd::instance->point = "0";
+                    printf("[LOG] Score parsing failed, defaulting to 0\n");
                 }
 
-                BackEnd::instance->pointChanged();
+                emit BackEnd::instance->pointChanged();
                 
                 // Update room_detail to hide Continue button
                 QVariantMap detail = BackEnd::instance->room_detail.toMap();
                 detail["isStoped"] = 0;
                 BackEnd::instance->room_detail = detail;
                 emit BackEnd::instance->roomDetailChanged();
+                
+                printf("[LOG] END message processed successfully\n");
                 return NULL;
             }
             // ------------------------------
