@@ -14,7 +14,7 @@
 #include <mysql/mysql.h>
 
 #define BACKLOG 6
-#define BUFF_SIZE 1024
+#define BUFF_SIZE 8192
 #define TRUE 1
 #define FALSE 0
 #define ROOM_SIZE 20
@@ -127,6 +127,8 @@ typedef struct _room
   bool is_public;                        // 0: private, 1: public
   int total_time;                        // Tổng thời gian thi (giây)
   int number_of_questions;               // Số câu hỏi
+  char open_time[25];                    // Thời gian mở phòng
+  char close_time[25];                   // Thời gian đóng phòng
 } Room;
 
 pthread_mutex_t mutex;
@@ -147,7 +149,7 @@ Client *find_client(int conn_fd);
 Question get_question_by_room_and_order(int room_id, int question_order);
 
 char* generate_room_code();
-int create_room_in_db(int owner_id, bool is_public, int total_time, int num_questions, char *room_code);
+int create_room_in_db(int owner_id, bool is_public, int total_time, int num_questions, char *room_code, char *open_time, char *close_time);
 int save_room_questions_to_db(int room_id, int *question_ids, int num_questions);
 int* get_random_question_ids_from_topics(char *topic_selection, int *total_count);
 Room get_room_from_db(int room_id);
@@ -343,13 +345,13 @@ char* generate_room_code()
     return code;
 }
 
-int create_room_in_db(int owner_id, bool is_public, int total_time, int num_questions, char *room_code)
+int create_room_in_db(int owner_id, bool is_public, int total_time, int num_questions, char *room_code, char *open_time, char *close_time)
 {
-    char query[512];
+    char query[1024];
     sprintf(query,
-        "INSERT INTO rooms (room_code, owner_id, is_public, total_time, number_of_questions) "
-        "VALUES ('%s', %d, %d, %d, %d)",
-        room_code, owner_id, is_public ? 1 : 0, total_time, num_questions);
+        "INSERT INTO rooms (room_code, owner_id, is_public, total_time, number_of_questions, open_time, close_time) "
+        "VALUES ('%s', %d, %d, %d, %d, '%s', '%s')",
+        room_code, owner_id, is_public ? 1 : 0, total_time, num_questions, open_time, close_time);
     
     execute_query(query);
     return mysql_insert_id(conn);
@@ -431,9 +433,9 @@ Room get_room_from_db(int room_id)
     MYSQL_RES *res;
     MYSQL_ROW row;
     Room room;
-    char query[256];
+    char query[512];
     
-    sprintf(query, "SELECT id, room_code, owner_id, is_public, total_time, number_of_questions "
+    sprintf(query, "SELECT id, room_code, owner_id, is_public, total_time, number_of_questions, open_time, close_time "
                    "FROM rooms WHERE id = %d", room_id);
     execute_query(query);
     res = mysql_store_result(conn);
@@ -446,6 +448,8 @@ Room get_room_from_db(int room_id)
         room.is_public = atoi(row[3]);
         room.total_time = atoi(row[4]);
         room.number_of_questions = atoi(row[5]);
+        strncpy(room.open_time, row[6] ? row[6] : "", sizeof(room.open_time) - 1);
+        strncpy(room.close_time, row[7] ? row[7] : "", sizeof(room.close_time) - 1);
     }
     else
     {
@@ -461,9 +465,9 @@ Room get_room_by_code(char *room_code)
     MYSQL_RES *res;
     MYSQL_ROW row;
     Room room;
-    char query[256];
+    char query[512];
     
-    sprintf(query, "SELECT id, room_code, owner_id, is_public, total_time, number_of_questions "
+    sprintf(query, "SELECT id, room_code, owner_id, is_public, total_time, number_of_questions, open_time, close_time "
                    "FROM rooms WHERE room_code = '%s'", room_code);
     execute_query(query);
     res = mysql_store_result(conn);
@@ -476,6 +480,8 @@ Room get_room_by_code(char *room_code)
         room.is_public = atoi(row[3]);
         room.total_time = atoi(row[4]);
         room.number_of_questions = atoi(row[5]);
+        strncpy(room.open_time, row[6] ? row[6] : "", sizeof(room.open_time) - 1);
+        strncpy(room.close_time, row[7] ? row[7] : "", sizeof(room.close_time) - 1);
     }
     else
     {
@@ -587,14 +593,16 @@ int save_user_answer(int session_id, int question_order, char user_answer, int i
 
 int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
 {
-    // Protocol: is_public|total_time_minute|topic_selection
+    // Protocol: is_public|total_time_minute|topic_selection|open_time|close_time
     Message msg;
     char *saveptr;
     char *token_pub = strtok_r(msg_data, "|", &saveptr);
     char *token_time = strtok_r(NULL, "|", &saveptr);
     char *topic_selection = strtok_r(NULL, "|", &saveptr);
+    char *open_time = strtok_r(NULL, "|", &saveptr);
+    char *close_time = strtok_r(NULL, "|", &saveptr);
 
-    if (!token_pub || !token_time || !topic_selection) {
+    if (!token_pub || !token_time || !topic_selection || !open_time || !close_time) {
         msg.type = NEW_ROOM_FAILED;
         strcpy(msg.value, "INVALID_FORMAT");
         send(conn_fd, &msg, sizeof(msg), 0);
@@ -603,6 +611,10 @@ int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
 
     bool is_public = atoi(token_pub);
     int total_time = atoi(token_time) * 60;
+
+    // Thay thế '_' ngược lại thành ' ' để MySQL hiểu đúng định dạng DATETIME
+    for(int i = 0; open_time[i]; i++) if(open_time[i] == '_') open_time[i] = ' ';
+    for(int i = 0; close_time[i]; i++) if(close_time[i] == '_') close_time[i] = ' ';
     
     Client *cli = find_client(conn_fd);
     if (cli == NULL || cli->login_status != AUTH)
@@ -630,7 +642,7 @@ int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
     }
 
     char *room_code = generate_room_code();
-    int room_id = create_room_in_db(user_id, is_public, total_time, total_questions, room_code);
+    int room_id = create_room_in_db(user_id, is_public, total_time, total_questions, room_code, open_time, close_time);
     
     save_room_questions_to_db(room_id, question_ids, total_questions);
     free(question_ids);
@@ -705,7 +717,7 @@ int handle_list_room_request(int conn_fd)
     Message msg;
     MYSQL_RES *res;
     MYSQL_ROW row;
-    char query[512];
+    char query[1024];
     int offset = 0;
     
     Client *cli = find_client(conn_fd);
@@ -724,7 +736,13 @@ int handle_list_room_request(int conn_fd)
     memset(msg.value, 0, sizeof(msg.value));
     
     sprintf(query, 
-        "SELECT r.id, r.room_code, r.is_public, r.number_of_questions, r.owner_id "
+        "SELECT r.id, r.room_code, r.is_public, r.number_of_questions, r.owner_id, "
+        "r.open_time, r.close_time, "
+        "CASE "
+        "  WHEN NOW() < r.open_time THEN 0 "
+        "  WHEN NOW() BETWEEN r.open_time AND r.close_time THEN 1 "
+        "  ELSE 2 "
+        "END as calculated_status, NOW() "
         "FROM rooms r "
         "LEFT JOIN test_sessions ts ON r.id = ts.room_id AND ts.user_id = %d "
         "WHERE r.is_public = 1 "
@@ -743,12 +761,20 @@ int handle_list_room_request(int conn_fd)
     
     while ((row = mysql_fetch_row(res)) != NULL && offset < BUFF_SIZE - 1)
     {
-        int is_owner = (atoi(row[5]) == user_id) ? 1 : 0;
+        int is_owner = (atoi(row[4]) == user_id) ? 1 : 0;
+        printf("[DEBUG] Room %s Status: %s Now: %s Open: %s Close: %s\n", row[1], row[7], row[8], row[5], row[6]);
+        
+        char open_str[30] = {0};
+        char close_str[30] = {0};
+        if (row[5]) { strcpy(open_str, row[5]); for(int i=0; open_str[i]; i++) if(open_str[i]==' ') open_str[i]='_'; }
+        if (row[6]) { strcpy(close_str, row[6]); for(int i=0; close_str[i]; i++) if(close_str[i]==' ') close_str[i]='_'; }
+
+        // row[0]:id, row[1]:code, row[2]:public, row[3]:num_questions, row[4]:owner_id, row[5]:open_time, row[6]:close_time, row[7]:status
         int written = snprintf(
             msg.value + offset,
             BUFF_SIZE - offset,
-            "id:%s code:%s public:%s status:%s questions:%s owner:%d\n",
-            row[0], row[1], row[2], row[3], row[4], is_owner);
+            "id:%s code:%s public:%s status:%s questions:%s owner:%d open:%s close:%s\n",
+            row[0], row[1], row[2], row[7], row[3], is_owner, open_str, close_str);
         
         if (written < 0 || written >= BUFF_SIZE - offset)
             break;
@@ -822,12 +848,26 @@ int handle_room_status_request(int conn_fd, char msg_data[BUFF_SIZE])
     Room room = get_room_from_db(requested_room);
     int user_id = get_user_id_by_username(find_client(conn_fd)->login_account);
     int isStoped = 0;
-    int time_remain =0;
+    int time_remain = 0;
     int session_id = get_test_session(requested_room, user_id);
+    
+    // Tính toán status thực tế từ DB
+    char query[512];
+    sprintf(query, "SELECT CASE "
+                   "  WHEN NOW() < open_time THEN 0 "
+                   "  WHEN NOW() BETWEEN open_time AND close_time THEN 1 "
+                   "  ELSE 2 "
+                   "END as status FROM rooms WHERE id = %d", requested_room);
+    execute_query(query);
+    MYSQL_RES *res = mysql_store_result(conn);
+    int current_status = 2; // Default to closed
+    if (res) {
+        MYSQL_ROW row = mysql_fetch_row(res);
+        if (row) current_status = atoi(row[0]);
+        mysql_free_result(res);
+    }
+
     if(session_id != 0){ 
-        // Logic mới: Dựa vào time_remaining
-        // Nếu time > 0: Đang làm dở (hoặc vừa tạo xong) -> Cho phép tiếp tục
-        // Nếu time <= 0: Đã nộp bài (set về 0) hoặc hết giờ -> Phải thi lại từ đầu
         int time_rem = get_time_remaining(session_id);
         if (time_rem > 0) {
             isStoped = 1;
@@ -837,16 +877,46 @@ int handle_room_status_request(int conn_fd, char msg_data[BUFF_SIZE])
     } else {
         isStoped = 0;
     }
+    
     if(isStoped){
       time_remain = get_time_remaining(session_id);
     }else{
       time_remain = room.total_time;
+      
+      // Logic mới: Kiểm tra nếu chưa thi nhưng sắp đến giờ đóng cửa
+      // Tính thời gian từ NOW() đến close_time
+      char query_time[256];
+      sprintf(query_time, "SELECT TIMESTAMPDIFF(SECOND, NOW(), close_time) FROM rooms WHERE id=%d", requested_room);
+      execute_query(query_time);
+      MYSQL_RES *res = mysql_store_result(conn);
+      if (res) {
+          MYSQL_ROW row = mysql_fetch_row(res);
+          if (row && row[0]) {
+              int seconds_to_close = atoi(row[0]);
+              printf("[DEBUG RoomStatus] ID: %d, Total: %d, SecsToClose: %d\n", requested_room, time_remain, seconds_to_close);
+              // Nếu thời gian đóng cửa < thời gian quy định -> Cập nhật time_remain
+              if (seconds_to_close < time_remain && seconds_to_close > 0) {
+                  time_remain = seconds_to_close;
+              }
+          }
+          mysql_free_result(res);
+      }
     }
+    
+    // Nếu đang thi mà phòng bị đóng (quá close_time), time_remain phải bị giới hạn
+    if (current_status == 1) {
+        // Có thể tính toán chính xác hơn time_remain nếu muốn
+    }
+    
+    // Format lại chuỗi thời gian (Space -> Underscore)
+    for(int i=0; room.open_time[i]; i++) if(room.open_time[i]==' ') room.open_time[i]='_';
+    for(int i=0; room.close_time[i]; i++) if(room.close_time[i]==' ') room.close_time[i]='_';
+
     int isOwner = (room.owner_id == user_id) ? 1 : 0;
     snprintf(msg.value, BUFF_SIZE,
-        "total_time:%d questions:%d isStoped:%d time_remain:%d code:%s public:%d owner:%d ",
+        "total_time:%d questions:%d isStoped:%d time_remain:%d code:%s public:%d owner:%d status:%d open:%s close:%s",
         room.total_time, room.number_of_questions, isStoped, time_remain,
-        room.room_code, room.is_public ? 1 : 0, isOwner);
+        room.room_code, room.is_public ? 1 : 0, isOwner, current_status, room.open_time, room.close_time);
     printf("[LOG]: Room status: %s\n", msg.value);
     pthread_mutex_unlock(&mutex);
     
@@ -899,8 +969,37 @@ int handle_test_request(int conn_fd, char msg_data[BUFF_SIZE],int isResume){
 
   pthread_mutex_lock(&mutex);
   Room room = get_room_from_db(room_id);
+  
+  // Tính thời gian thực tế cho phép (MIN của total_time và thời gian đến lúc đóng cửa)
+  int actual_time = room.total_time;
+  
+  char query_time[256];
+  sprintf(query_time, "SELECT TIMESTAMPDIFF(SECOND, NOW(), close_time) FROM rooms WHERE id=%d", room_id);
+  execute_query(query_time);
+  MYSQL_RES *res = mysql_store_result(conn);
+  if (res) {
+      MYSQL_ROW row = mysql_fetch_row(res);
+      if (row && row[0]) {
+          int seconds_to_close = atoi(row[0]);
+          // Nếu có close_time và thời gian đóng cửa < thời gian làm bài -> Giới hạn lại
+          if (seconds_to_close < actual_time) {
+              actual_time = seconds_to_close;
+          }
+      }
+      mysql_free_result(res);
+  }
+  
   pthread_mutex_unlock(&mutex);
-  int total_time = room.total_time;
+  
+  // Nếu đã quá giờ (actual_time <= 0) -> chặn luôn
+  if (actual_time <= 0) {
+      msg.type = END; 
+      strcpy(msg.value, "0"); // 0 điểm
+      send(conn_fd, &msg, sizeof(msg), 0);
+      return 0;
+  }
+
+  int total_time = actual_time;
   int user_id = get_user_id_by_username(find_client(conn_fd)->login_account);
   create_test_session(room_id, user_id, total_time);
   if(!isResume){
@@ -1026,6 +1125,7 @@ int handle_do_test(Message msg, int conn_fd, Question *question, int id, int tot
   switch (msg.type)
   {
   case OVER_TIME:
+    printf("[%d]: Time over for user in room %d\n", conn_fd, room_id);
     break;
   case END:
     {

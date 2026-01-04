@@ -14,6 +14,9 @@ Item {
 
     property int time: 0        // Đầu vào là PHÚT (Ví dụ: 19)
     property int totalTime: 1
+    
+    signal timeout()
+
     // ===== 1. BACKGROUND STYLE =====
     Rectangle {
         anchors.fill: parent
@@ -44,6 +47,7 @@ Item {
                     timer.stop()
                     angle = 360
                     canvas.requestPaint()
+                    countdownItem.timeout() // Phát tín hiệu hết giờ
                 }
             }
         }

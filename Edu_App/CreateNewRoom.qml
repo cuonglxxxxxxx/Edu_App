@@ -129,8 +129,32 @@ Page {
                             ComboBox { id: typeCombo; Layout.fillWidth: true; model: ["Công khai", "Riêng tư"] }
                         }
                         RowLayout {
-                            Text { text: "Thời gian:"; font.bold: true }
+                            Text { text: "Thời gian làm bài:"; font.bold: true }
                             TextField { id: inputTotalTime; Layout.fillWidth: true; placeholderText: "Phút"; inputMethodHints: Qt.ImhDigitsOnly; selectByMouse: true }
+                        }
+                        
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 5
+                            Text { text: "Thời gian bắt đầu:"; font.bold: true }
+                            Button {
+                                id: btnOpenTime
+                                Layout.fillWidth: true
+                                text: inputOpenTime.text
+                                onClicked: openTimePicker.open()
+                            }
+                            TextField { id: inputOpenTime; visible: false; text: Qt.formatDateTime(new Date(), "yyyy-MM-dd HH:mm:ss") }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 5
+                            Text { text: "Thời gian kết thúc:"; font.bold: true }
+                            Button {
+                                id: btnCloseTime
+                                Layout.fillWidth: true
+                                text: inputCloseTime.text
+                                onClicked: closeTimePicker.open()
+                            }
+                            TextField { id: inputCloseTime; visible: false; text: Qt.formatDateTime(new Date(new Date().getTime() + 2*60*60*1000), "yyyy-MM-dd HH:mm:ss") }
                         }
                     }
                 }
@@ -196,8 +220,12 @@ Page {
                         }
                         if (totalQuestions === 0) { notifyErrPopup.popMessage = "Vui lòng chọn ít nhất 1 câu hỏi"; notifyErrPopup.open(); return }
                         var isPublicStr = (typeCombo.currentIndex === 0) ? "1" : "0"
+                        
+                        var openTimeStr = inputOpenTime.text.replace(" ", "_")
+                        var closeTimeStr = inputCloseTime.text.replace(" ", "_")
+
                         waitPopup.popMessage = "Đang tạo phòng..."; waitPopup.open()
-                        backEnd.new_room(isPublicStr, selectionStr, parseInt(inputTotalTime.text))
+                        backEnd.new_room(isPublicStr, selectionStr, parseInt(inputTotalTime.text), openTimeStr, closeTimeStr)
                     }
                 }
                 MenuButton { text: "Quay lại"; Layout.fillWidth: true; buttonColor: "#757575"; onClick: stackView.pop() }
@@ -311,7 +339,7 @@ Page {
                         var tId = randomPopup.topicId
                         selectionModes[tId] = "R"
                         randomCounts[tId] = spinRand.value
-                        manualSelections[tId] = [] // Xóa manual nếu chọn random
+                        manualSelections[tId] = []
                         updateSelectedTopics()
                         randomPopup.close()
                     }
@@ -357,14 +385,144 @@ Page {
                     var tId = manualSelectPopup.topicId
                     if ((manualSelections[tId] || []).length > 0) {
                         selectionModes[tId] = "M"
-                        randomCounts[tId] = 0 // Xóa random nếu chọn manual
+                        randomCounts[tId] = 0
                     } else {
-                        selectionModes[tId] = "" // Reset nếu không chọn câu nào
+                        selectionModes[tId] = ""
                     }
                     updateSelectedTopics()
                     manualSelectPopup.close()
                 }
             }
+        }
+    }
+
+    // COMPONENT CHỌN THỜI GIAN CHUẨN (TEMPLATE)
+    Popup {
+        id: openTimePicker
+        width: 450; height: 480; anchors.centerIn: parent; modal: true; focus: true
+        background: Rectangle { radius: 15; border.color: "#3A86FF"; border.width: 2; color: "#FFFFFF" }
+        
+        ColumnLayout {
+            anchors.fill: parent; anchors.margins: 25; spacing: 20
+            Text { text: "Chọn thời gian bắt đầu"; font.bold: true; font.pixelSize: 22; Layout.alignment: Qt.AlignHCenter; color: "#3A86FF" }
+            
+            GridLayout {
+                columns: 3; rowSpacing: 15; columnSpacing: 15; Layout.alignment: Qt.AlignHCenter
+                
+                Text { text: "Ngày"; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+                Text { text: "Tháng"; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+                Text { text: "Năm"; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+
+                ComboBox { id: openD; Layout.preferredWidth: 80; model: Array.from({length: 31}, (_, i) => i + 1); currentIndex: new Date().getDate() - 1 }
+                ComboBox { id: openM; Layout.preferredWidth: 80; model: Array.from({length: 12}, (_, i) => i + 1); currentIndex: new Date().getMonth() }
+                ComboBox { 
+                    id: openY
+                    Layout.preferredWidth: 100
+                    model: [2025, 2026, 2027, 2028, 2029, 2030]
+                    Component.onCompleted: {
+                        var currentYear = new Date().getFullYear()
+                        var idx = model.indexOf(currentYear)
+                        if (idx !== -1) currentIndex = idx
+                    }
+                }
+
+                Text { text: "Giờ"; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+                Text { text: "Phút"; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+                Text { text: ""; }
+
+                ComboBox { id: openH; Layout.preferredWidth: 80; model: Array.from({length: 24}, (_, i) => i < 10 ? "0"+i : i); currentIndex: new Date().getHours() }
+                ComboBox { id: openMin; Layout.preferredWidth: 80; model: Array.from({length: 60}, (_, i) => i < 10 ? "0"+i : i); currentIndex: new Date().getMinutes() }
+                Item { Layout.preferredWidth: 100 }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true; spacing: 15; Layout.topMargin: 20
+                Button { text: "Hủy"; Layout.fillWidth: true; onClicked: openTimePicker.close() }
+                Button { 
+                    text: "Xác nhận"; highlighted: true; Layout.fillWidth: true
+                    onClicked: {
+                        var dVal = openD.currentText < 10 ? "0" + openD.currentText : openD.currentText
+                        var mVal = openM.currentIndex + 1 < 10 ? "0" + (openM.currentIndex + 1) : (openM.currentIndex + 1)
+                        var dateStr = openY.currentText + "-" + mVal + "-" + dVal + " " + openH.currentText + ":" + openMin.currentText + ":00"
+                        inputOpenTime.text = dateStr
+                        openTimePicker.close()
+                    }
+                }
+            }
+        }
+        onOpened: {
+            var now = new Date()
+            var currentYear = now.getFullYear()
+            openY.currentIndex = openY.model.indexOf(currentYear) !== -1 ? openY.model.indexOf(currentYear) : 0
+            openM.currentIndex = now.getMonth()
+            openD.currentIndex = now.getDate() - 1
+            openH.currentIndex = now.getHours()
+            openMin.currentIndex = now.getMinutes()
+        }
+    }
+
+    Popup {
+        id: closeTimePicker
+        width: 450; height: 480; anchors.centerIn: parent; modal: true; focus: true
+        background: Rectangle { radius: 15; border.color: "#E53935"; border.width: 2; color: "#FFFFFF" }
+        
+        ColumnLayout {
+            anchors.fill: parent; anchors.margins: 25; spacing: 20
+            Text { text: "Chọn thời gian kết thúc"; font.bold: true; font.pixelSize: 22; Layout.alignment: Qt.AlignHCenter; color: "#E53935" }
+            
+            GridLayout {
+                columns: 3; rowSpacing: 15; columnSpacing: 15; Layout.alignment: Qt.AlignHCenter
+                
+                Text { text: "Ngày"; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+                Text { text: "Tháng"; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+                Text { text: "Năm"; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+
+                ComboBox { id: closeD; Layout.preferredWidth: 80; model: Array.from({length: 31}, (_, i) => i + 1); currentIndex: new Date().getDate() - 1 }
+                ComboBox { id: closeM; Layout.preferredWidth: 80; model: Array.from({length: 12}, (_, i) => i + 1); currentIndex: new Date().getMonth() }
+                ComboBox { 
+                    id: closeY
+                    Layout.preferredWidth: 100
+                    model: [2025, 2026, 2027, 2028, 2029, 2030]
+                    Component.onCompleted: {
+                        var currentYear = new Date().getFullYear()
+                        var idx = model.indexOf(currentYear)
+                        if (idx !== -1) currentIndex = idx
+                    }
+                }
+
+                Text { text: "Giờ"; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+                Text { text: "Phút"; font.bold: true; Layout.alignment: Qt.AlignHCenter }
+                Text { text: ""; }
+
+                ComboBox { id: closeH; Layout.preferredWidth: 80; model: Array.from({length: 24}, (_, i) => i < 10 ? "0"+i : i); currentIndex: (new Date().getHours() + 2) % 24 }
+                ComboBox { id: closeMin; Layout.preferredWidth: 80; model: Array.from({length: 60}, (_, i) => i < 10 ? "0"+i : i); currentIndex: new Date().getMinutes() }
+                Item { Layout.preferredWidth: 100 }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true; spacing: 15; Layout.topMargin: 20
+                Button { text: "Hủy"; Layout.fillWidth: true; onClicked: closeTimePicker.close() }
+                Button { 
+                    text: "Xác nhận"; highlighted: true; Layout.fillWidth: true
+                    onClicked: {
+                        var dVal = closeD.currentText < 10 ? "0" + closeD.currentText : closeD.currentText
+                        var mVal = closeM.currentIndex + 1 < 10 ? "0" + (closeM.currentIndex + 1) : (closeM.currentIndex + 1)
+                        var dateStr = closeY.currentText + "-" + mVal + "-" + dVal + " " + closeH.currentText + ":" + closeMin.currentText + ":00"
+                        inputCloseTime.text = dateStr
+                        closeTimePicker.close()
+                    }
+                }
+            }
+        }
+        onOpened: {
+            var now = new Date()
+            now.setHours(now.getHours() + 2) // Default +2h
+            var currentYear = now.getFullYear()
+            closeY.currentIndex = closeY.model.indexOf(currentYear) !== -1 ? closeY.model.indexOf(currentYear) : 0
+            closeM.currentIndex = now.getMonth()
+            closeD.currentIndex = now.getDate() - 1
+            closeH.currentIndex = now.getHours()
+            closeMin.currentIndex = now.getMinutes()
         }
     }
 }

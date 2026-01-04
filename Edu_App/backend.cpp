@@ -293,7 +293,7 @@ void BackEnd::logOut()
     logout();
 }
 
-void BackEnd::new_room(QString isPublic, QString topicSelection, int total_time)
+void BackEnd::new_room(QString isPublic, QString topicSelection, int total_time, QString openTime, QString closeTime)
 {
     Message msg;
     int sendBytes;
@@ -301,10 +301,12 @@ void BackEnd::new_room(QString isPublic, QString topicSelection, int total_time)
 
     msg.type = NEW_ROOM;
     strcpy(msg.data_type, "string");
-    snprintf(msg.value, sizeof(msg.value), "%s|%d|%s",
+    snprintf(msg.value, sizeof(msg.value), "%s|%d|%s|%s|%s",
              isPublic.toStdString().c_str(),
              total_time,
-             topicSelection.toStdString().c_str());
+             topicSelection.toStdString().c_str(),
+             openTime.toStdString().c_str(),
+             closeTime.toStdString().c_str());
     msg.length = strlen(msg.value);
 
     sendBytes = send(sockfd, &msg, sizeof(Message), 0);
@@ -613,25 +615,27 @@ void BackEnd::list_room()
 
             // Khai báo biến tạm để hứng dữ liệu từ server
             char id[20];
-            char code[50];       // Mới: room_code
+            char code[50];
             char isPublic[10];
             char status[20];
-            char questions[10];  // Mới: number_of_questions
+            char questions[10];
+            int is_owner = 0;
+            char open_time[30] = {0};
+            char close_time[30] = {0};
 
-            // Parsing theo đúng định dạng Server:
-            // "id:%s code:%s public:%s status:%s questions:%s"
-            if (sscanf(details, "id:%19s code:%49s public:%9s status:%19s questions:%9s",
-                       id, code, isPublic, status, questions) == 5)
+            // Parsing theo đúng định dạng Server mới:
+            // "id:%s code:%s public:%s status:%s questions:%s owner:%d open:%s close:%s"
+            if (sscanf(details, "id:%19s code:%49s public:%9s status:%19s questions:%9s owner:%d open:%29s close:%29s",
+                       id, code, isPublic, status, questions, &is_owner, open_time, close_time) >= 5)
             {
-                // Map dữ liệu vào QVariantMap để QML dùng
                 roomInfo["id"] = QString(id);
-                roomInfo["code"] = QString(code);           // Key mới
+                roomInfo["code"] = QString(code);
                 roomInfo["isPublic"] = QString(isPublic);
                 roomInfo["status"] = QString(status);
-                roomInfo["questions"] = QString(questions); // Key mới
-
-                // Lưu ý: Server hiện tại KHÔNG gửi thông tin 'players',
-                // nên ta không map key "players" ở đây nữa.
+                roomInfo["questions"] = QString(questions);
+                roomInfo["isOwner"] = is_owner;
+                roomInfo["open"] = QString(open_time).replace("_", " ");
+                roomInfo["close"] = QString(close_time).replace("_", " ");
 
                 room_list.append(roomInfo);
             }
@@ -684,23 +688,18 @@ void BackEnd::room_details(QString room_id)
     char room_code[50] = {0};
     int is_public = 0;
     int is_owner = 0;
+    int status = 0;
+    char open_time[30] = {0};
+    char close_time[30] = {0};
 
-    // Parsing an toàn hơn: hỗ trợ cả format cũ và mới
-    // Format cũ: total_time:%d questions:%d isStoped:%d time_remain:%d
-    // Format mới: ... code:%s public:%d owner:%d
-    
-    int parsed = sscanf(msg.value, "total_time:%d questions:%d isStoped:%d time_remain:%d code:%s public:%d owner:%d", 
-               &total_time, &number_of_questions, &isStoped, &time_remain, room_code, &is_public, &is_owner);
+    // Parsing theo format Server mới:
+    // "total_time:%d questions:%d isStoped:%d time_remain:%d code:%s public:%d owner:%d status:%d open:%s close:%s"
+    int parsed = sscanf(msg.value, "total_time:%d questions:%d isStoped:%d time_remain:%d code:%s public:%d owner:%d status:%d open:%s close:%s", 
+               &total_time, &number_of_questions, &isStoped, &time_remain, room_code, &is_public, &is_owner, &status, open_time, close_time);
 
     if (parsed >= 4)
     {
-      printf("Tong thoi gian: %d\n", total_time);
-      printf("So cau hoi: %d\n", number_of_questions);
       if(isStoped!=0) isStoped = 1;
-      printf("Bi tam dung: %d\n", isStoped);
-      
-      if (parsed >= 5) printf("Room Code: %s\n", room_code);
-      if (parsed >= 7) printf("Is Owner: %d\n", is_owner);
     }
     else
     {
@@ -711,10 +710,14 @@ void BackEnd::room_details(QString room_id)
     roomDetailMap["number_of_questions"] = number_of_questions;
     roomDetailMap["isStoped"] = isStoped;
     roomDetailMap["time_remain"] = time_remain;
-    roomDetailMap["room_code"] = QString(room_code); 
+    roomDetailMap["room_code"] = QString(room_code);
     roomDetailMap["is_public"] = is_public;
     roomDetailMap["is_owner"] = is_owner;
-    room_detail = roomDetailMap;
+    roomDetailMap["status"] = status;
+    roomDetailMap["open"] = QString(open_time).replace("_", " ");
+    roomDetailMap["close"] = QString(close_time).replace("_", " ");
+    
+    room_detail = QVariant::fromValue(roomDetailMap);
     emit roomDetailChanged();
 }
 

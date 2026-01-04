@@ -44,6 +44,10 @@ Page {
                 backEnd: examPage.backEnd
                 time: time_remain
                 totalTime: total_time
+                onTimeout: {
+                    console.log("TIMEOUT! Auto-submitting test...")
+                    timeoutPopup.open()
+                }
             }
 
             Text {
@@ -200,6 +204,58 @@ Page {
                     countDownTimer.stop()
                     backEnd.stopTest(countDownTimer.time)
                     stackView.pop()
+                }
+            }
+        }
+    }
+    Popup {
+        id: timeoutPopup
+        width: 300
+        height: 200
+        anchors.centerIn: parent
+        modal: true
+        closePolicy: Popup.NoAutoClose // Không cho đóng bằng cách click ra ngoài
+        
+        background: Rectangle {
+            color: "white"
+            radius: 10
+            border.color: "#F44336"
+            border.width: 2
+        }
+        
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 20
+            spacing: 15
+            
+            Text {
+                text: "HẾT GIỜ!"
+                font.bold: true
+                font.pixelSize: 24
+                color: "#F44336"
+                Layout.alignment: Qt.AlignHCenter
+            }
+            
+            Text {
+                text: "Thời gian làm bài đã kết thúc.\nHệ thống sẽ nộp bài tự động."
+                horizontalAlignment: Text.AlignHCenter
+                font.pixelSize: 16
+                Layout.fillWidth: true
+            }
+            
+            Button {
+                text: "Xem kết quả"
+                highlighted: true
+                Layout.fillWidth: true
+                Layout.preferredHeight: 40
+                onClicked: {
+                    timeoutPopup.close()
+                    backEnd.endTest()
+                    stackView.replace("ResultPage.qml", {
+                        "stackView": stackView,
+                        "backEnd": backEnd,
+                        "totalQuestions": number_of_questions
+                    })
                 }
             }
         }

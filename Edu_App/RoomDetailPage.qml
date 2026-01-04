@@ -14,8 +14,11 @@ Page {
     property int total_time: backEnd.room_detail.total_time
     property int number_of_questions: backEnd.room_detail.number_of_questions
     property int time_remain:backEnd.room_detail.time_remain
-    property int isStoped: backEnd.room_detail.isStoped
+    property int isStoped: backEnd.room_detail.isStoped || 0
     property int isOwner: backEnd.room_detail.is_owner || 0
+    property int roomStatus: backEnd.room_detail.status || 0
+    property string openTime: backEnd.room_detail.open || ""
+    property string closeTime: backEnd.room_detail.close || ""
 
     Component.onCompleted: {
         backEnd.room_details(room_id)
@@ -32,6 +35,9 @@ Page {
             roomDetailPage.isStoped = detail.isStoped
             roomDetailPage.time_remain = detail.time_remain
             roomDetailPage.isOwner = detail.is_owner || 0
+            roomDetailPage.roomStatus = detail.status || 0
+            roomDetailPage.openTime = detail.open || ""
+            roomDetailPage.closeTime = detail.close || ""
             
             if (detail.room_code !== undefined) {
                 roomDetailPage.room_code = detail.room_code
@@ -135,6 +141,35 @@ Page {
                     font.pixelSize: 20
                     color: "#333"
                 }
+
+                // Row 4: Trạng thái
+                Text { 
+                    text: "Trạng thái:"
+                    font.pixelSize: 20
+                    color: "#555"
+                    font.bold: true
+                }
+                Rectangle {
+                    width: 140; height: 30; radius: 15
+                    color: roomStatus === 0 ? "#FFA000" : (roomStatus === 1 ? "#4CAF50" : "#F44336")
+                    Text {
+                        anchors.centerIn: parent
+                        text: roomStatus === 0 ? "CHƯA BẮT ĐẦU" : (roomStatus === 1 ? "ĐANG DIỄN RA" : "ĐÃ KẾT THÚC")
+                        color: "white"; font.pixelSize: 14; font.bold: true
+                    }
+                }
+
+                // Row 5: Lịch thi
+                Text { 
+                    text: "Lịch thi:"
+                    font.pixelSize: 20
+                    color: "#555"
+                    font.bold: true
+                }
+                Column {
+                    Text { text: "Mở: " + openTime; font.pixelSize: 16; color: "#333" }
+                    Text { text: "Đóng: " + closeTime; font.pixelSize: 16; color: "#333" }
+                }
             }
         }
 
@@ -146,7 +181,7 @@ Page {
             MenuButton {
                 Layout.fillWidth: true
                 text: "Tiếp tục thi"
-                visible: isStoped === 1
+                visible: isStoped === 1 && roomStatus === 1
                 onClick: {
                     backEnd.resume_test(room_id)
                     stackView.push("ExamPage.qml", {
@@ -163,17 +198,33 @@ Page {
             MenuButton {
                 Layout.fillWidth: true
                 text: isStoped === 1 ? "Thi lại từ đầu" : "Bắt đầu thi"
+                buttonColor: roomStatus === 1 ? "#6fda9c" : "#BDBDBD"
+                enabled: roomStatus === 1
                 onClick: {
+                    if (roomStatus !== 1) {
+                        notifyErrPopup.popMessage = roomStatus === 0 ? "Phòng chưa đến giờ mở" : "Phòng đã đóng"
+                        notifyErrPopup.open()
+                        return
+                    }
                     backEnd.start_test(room_id)
                     stackView.push("ExamPage.qml", {
                         "stackView": stackView,
                         "room_id": room_id,
-                        "time_remain": total_time,
+                        "time_remain": time_remain,
                         "total_time": total_time,
                         "number_of_questions": number_of_questions,
                         "backEnd": backEnd
                     })
                 }
+            }
+
+            // Text thông báo nếu chưa đến giờ
+            Text {
+                text: "Phòng thi chỉ mở từ " + openTime
+                color: "#F44336"
+                font.italic: true
+                visible: roomStatus === 0
+                Layout.alignment: Qt.AlignHCenter
             }
 
             // Nút xem thống kê (chỉ hiện với người tạo phòng)

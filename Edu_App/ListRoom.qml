@@ -35,30 +35,50 @@ Page {
 
             delegate: Rectangle {
                 width: roomView.width
-                height: 70
+                height: 100
                 radius: 10
                 color: "white"
                 border.width: 1
                 border.color: "#CCCCCC"
 
                 // ==== TEXT INFO (BÊN TRÁI) ====
-                Row {
-                    id: infoRow
-                    spacing: 20
+                Column {
+                    spacing: 5
                     anchors.left: parent.left
                     anchors.leftMargin: 15
                     anchors.verticalCenter: parent.verticalCenter
 
-                    Text { text: "ID: " + modelData.id;       font.pixelSize: 16 }
-                    Text { text: "Trạng thái: " + modelData.status; font.pixelSize: 16 }
-                    Text { text: "Công khai: " + modelData.isPublic; font.pixelSize: 16 }
-                    Text { text: "Người chơi: " + modelData.players; font.pixelSize: 16 }
+                    Row {
+                        spacing: 20
+                        Text { text: "Phòng: " + modelData.code; font.pixelSize: 18; font.bold: true; color: "#2E3A59" }
+                        Rectangle {
+                            width: 100; height: 24; radius: 12
+                            color: modelData.status === "0" ? "#FFA000" : (modelData.status === "1" ? "#4CAF50" : "#757575")
+                            Text {
+                                anchors.centerIn: parent
+                                text: modelData.status === "0" ? "Chưa mở" : (modelData.status === "1" ? "Đang mở" : "Đã đóng")
+                                color: "white"; font.pixelSize: 12; font.bold: true
+                            }
+                        }
+                    }
+                    
+                    Row {
+                        spacing: 15
+                        Text { text: "Câu hỏi: " + modelData.questions; font.pixelSize: 14; color: "#666" }
+                        Text { text: modelData.isPublic === "1" ? "Công khai" : "Riêng tư"; font.pixelSize: 14; color: "#666" }
+                        Text { text: modelData.isOwner ? "Chủ phòng" : ""; font.pixelSize: 14; font.bold: true; color: "#3A86FF"; visible: modelData.isOwner }
+                    }
+
+                    Text { 
+                        text: "Lịch: " + modelData.open + " - " + modelData.close
+                        font.pixelSize: 12; color: "#888" 
+                    }
                 }
 
                 // ==== BUTTON DETAILS (BÊN PHẢI) ====
                 Rectangle {
                     id: detailBtn
-                    width: 110
+                    width: 100
                     height: 40
                     radius: 8
                     color: "#3A86FF"
@@ -83,9 +103,6 @@ Page {
                                 "RoomDetailPage.qml",
                                 {
                                     "room_id": modelData.id,
-                                    "status": modelData.status,
-                                    "isPublic": modelData.isPublic,
-                                    "players": modelData.players,
                                     "backEnd": backEnd
                                 }
                             )

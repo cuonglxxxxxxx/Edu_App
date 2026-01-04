@@ -54,6 +54,8 @@ CREATE TABLE rooms (
     is_public TINYINT DEFAULT 0,
     total_time INT NOT NULL,
     number_of_questions INT NOT NULL,
+    open_time DATETIME DEFAULT NULL,
+    close_time DATETIME DEFAULT NULL,
     FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
