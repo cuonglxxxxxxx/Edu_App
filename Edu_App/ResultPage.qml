@@ -12,6 +12,7 @@ Page {
     // Nhận backend + tổng số câu từ ExamPage
     property var stackView
     property BackEnd backEnd
+    property int room_id: 0
     property int totalQuestions: 0   // nhận từ push()
 
     background: Rectangle { color: "#E8F3FF" }
@@ -40,8 +41,10 @@ Page {
             width: 400
             text: "Về trang chủ"
             onClicked: {
-                // stackView.pop(stackView.homePage)
-                // Since ExamPage used replace(), the previous item is RoomDetailPage
+                // Cập nhật lại thông tin phòng để thấy trạng thái "Đã hoàn thành"
+                if (room_id > 0) {
+                    backEnd.room_details(String(room_id))
+                }
                 stackView.pop() 
             }
         }

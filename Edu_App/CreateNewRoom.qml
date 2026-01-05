@@ -225,7 +225,7 @@ Page {
                         var closeTimeStr = inputCloseTime.text.replace(" ", "_")
 
                         waitPopup.popMessage = "Đang tạo phòng..."; waitPopup.open()
-                        backEnd.new_room(isPublicStr, selectionStr, parseInt(inputTotalTime.text), openTimeStr, closeTimeStr)
+                        backEnd.new_room(isPublicStr, selectionStr, parseInt(inputTotalTime.text), openTimeStr, closeTimeStr, 0)
                     }
                 }
                 MenuButton { text: "Quay lại"; Layout.fillWidth: true; buttonColor: "#757575"; onClick: stackView.pop() }

@@ -77,6 +77,14 @@ Page {
         }
 
         MenuButton {
+            id: practiceButton
+            text: "Luyện tập"
+            width: 400
+
+            onClicked: btnPracticeClick()
+        }
+
+        MenuButton {
             id: myHistoryButton
             text: "📊 Lịch sử thi"
             width: 400
@@ -106,6 +114,12 @@ Page {
     function btn3Click() {
         backEnd.list_topics()
         stackView.push("ListTopics.qml", { "backEnd": backEnd })
+    }
+
+    function btnPracticeClick() {
+        // Có thể cần load danh sách topic trước nếu trang luyện tập cần chọn topic
+        backEnd.list_topics() 
+        stackView.push("CreatePracticePage.qml", { "backEnd": backEnd })
     }
 
     function btnHistoryClick() {

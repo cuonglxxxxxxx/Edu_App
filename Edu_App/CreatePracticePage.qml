@@ -41,6 +41,51 @@ Page {
         }
     }
 
+    property bool isCreatingPractice: false
+    
+    // Properties lưu trạng thái phòng hiện tại để Resume - Bind trực tiếp có kiểm tra null
+    property var roomDetail: backEnd.room_detail
+    property int currentRoomId: (roomDetail && roomDetail.id) ? parseInt(roomDetail.id) : 0
+    property int currentIsStoped: (roomDetail && roomDetail.isStoped) ? parseInt(roomDetail.isStoped) : 0
+    property int currentTimeRemain: (roomDetail && roomDetail.time_remain) ? parseInt(roomDetail.time_remain) : 0
+    property int currentTotalTime: (roomDetail && roomDetail.total_time) ? parseInt(roomDetail.total_time) : 0
+    property int currentTotalQuestions: (roomDetail && (roomDetail.number_of_questions || roomDetail.questions)) ? (roomDetail.number_of_questions ? parseInt(roomDetail.number_of_questions) : parseInt(roomDetail.questions)) : 0
+    
+    Popup {
+        id: waitPopup
+        property string popMessage: ""
+        width: 250; height: 120; modal: true; anchors.centerIn: parent
+        background: Rectangle { color: "white"; radius: 10; border.color: "#CCC"; border.width: 1 }
+        ColumnLayout {
+            anchors.centerIn: parent
+            spacing: 10
+            BusyIndicator { Layout.alignment: Qt.AlignHCenter }
+            Text { text: waitPopup.popMessage; font.pixelSize: 16; Layout.alignment: Qt.AlignHCenter }
+        }
+    }
+
+    Timer {
+        id: startTimer
+        interval: 200 // Delay 200ms để đảm bảo Room tạo xong và Socket rảnh
+        repeat: false
+        property int roomId
+        property int totalQ
+        onTriggered: {
+            console.log("Timer triggered. Starting test for Room ID: " + roomId)
+            backEnd.start_test(roomId)
+            waitPopup.close()
+            stackView.push("ExamPage.qml", {
+                "stackView": stackView,
+                "room_id": roomId,
+                "time_remain": parseInt(inputTotalTime.text) * 60,
+                "total_time": parseInt(inputTotalTime.text) * 60,
+                "number_of_questions": totalQ,
+                "backEnd": backEnd
+            })
+        }
+    }
+
+
     Connections {
         target: backEnd
         function onTopicListChanged() {
@@ -61,23 +106,15 @@ Page {
             }
         }
         
-        // Khi tạo phòng luyện tập thành công, tự động vào thi luôn
-        function onNewRoomSuccess(val) {
-            var parts = val.split('|')
-            var roomId = parts[0]
-            backEnd.start_test(parseInt(roomId))
-            stackView.push("ExamPage.qml", {
-                "room_id": roomId,
-                "time_remain": parseInt(inputTotalTime.text) * 60,
-                "total_time": parseInt(inputTotalTime.text) * 60,
-                "backEnd": backEnd
-            })
+        // Xử lý khi thông tin phòng được cập nhật
+        function onRoomDetailChanged() {
+            // Đã bind trực tiếp qua property binding, không cần cập nhật thủ công
         }
     }
 
     Component.onCompleted: backEnd.list_topics()
 
-    background: Rectangle { color: "#E8F5E9" } // Màu xanh lá nhẹ cho chế độ luyện tập
+    background: Rectangle { color: "#E8F5E9" }
 
     RowLayout {
         anchors.fill: parent; anchors.margins: 20; spacing: 20
@@ -117,6 +154,24 @@ Page {
                 }
 
                 MenuButton {
+                    Layout.fillWidth: true
+                    text: "Tiếp tục luyện tập"
+                    visible: currentIsStoped === 1 && currentRoomId > 0
+                    onClick: {
+                        console.log("Resuming test for Room ID: " + currentRoomId)
+                        backEnd.resume_test(currentRoomId)
+                        stackView.push("ExamPage.qml", {
+                            "stackView": stackView,
+                            "room_id": currentRoomId,
+                            "time_remain": currentTimeRemain,
+                            "total_time": currentTotalTime,
+                            "number_of_questions": currentTotalQuestions > 0 ? currentTotalQuestions : 10, // Fallback nếu chưa có
+                            "backEnd": backEnd
+                        })
+                    }
+                }
+
+                MenuButton {
                     text: "Bắt đầu Luyện tập ngay"; Layout.fillWidth: true; buttonColor: "#4CAF50"
                     onClick: {
                         if (inputTotalTime.text === "") return
@@ -131,14 +186,37 @@ Page {
                                 if (list.length > 0) { selectionStr += (selectionStr===""?"":",") + item.id + ":M:" + list.join("-"); totalQuestions += list.length }
                             }
                         }
-                        if (totalQuestions === 0) return
+                        if (totalQuestions === 0) {
+                            console.log("Error: No questions selected")
+                            waitPopup.popMessage = "Vui lòng chọn câu hỏi!"
+                            waitPopup.open()
+                            return
+                        }
                         
+                        // Sử dụng dấu gạch dưới thay vì khoảng trắng để khớp với format server
                         var now = new Date()
-                        var openTime = Qt.formatDateTime(now, "yyyy-MM-dd_HH:mm:ss")
-                        var closeTime = Qt.formatDateTime(new Date(now.getTime() + 24*60*60*1000), "yyyy-MM-dd_HH:mm:ss")
+                        var openTime = Qt.formatDateTime(now, "yyyy-MM-dd_HH:mm:ss").replace(" ", "_")
+                        var closeTime = Qt.formatDateTime(new Date(now.getTime() + 24*60*60*1000), "yyyy-MM-dd_HH:mm:ss").replace(" ", "_")
                         
                         waitPopup.popMessage = "Đang khởi tạo..."; waitPopup.open()
-                        backEnd.new_room("0", selectionStr, parseInt(inputTotalTime.text), openTime, closeTime)
+                        
+                        // Gọi new_room (blocking call) với type = 1 (Practice)
+                        backEnd.new_room("0", selectionStr, parseInt(inputTotalTime.text), openTime, closeTime, 1)
+                        
+                        var newRoomInfo = backEnd.room_detail
+                        if (newRoomInfo && newRoomInfo.id) {
+                            var newRoomId = parseInt(newRoomInfo.id)
+                            console.log("Room Created ID: " + newRoomId + " Questions: " + totalQuestions)
+                            
+                            // Sử dụng Timer để gọi start_test sau một khoảng trễ nhỏ
+                            startTimer.roomId = newRoomId
+                            startTimer.totalQ = totalQuestions
+                            startTimer.start()
+                        } else {
+                            console.log("Error: Room ID not found after creation")
+                            waitPopup.popMessage = "Lỗi tạo phòng!"
+                            // Giữ popup mở để user thấy lỗi
+                        }
                     }
                 }
                 MenuButton { text: "Quay lại"; Layout.fillWidth: true; buttonColor: "#757575"; onClick: stackView.pop() }

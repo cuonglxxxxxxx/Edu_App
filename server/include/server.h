@@ -127,6 +127,7 @@ typedef struct _room
   bool is_public;                        // 0: private, 1: public
   int total_time;                        // Tổng thời gian thi (giây)
   int number_of_questions;               // Số câu hỏi
+  int type;                              // 0: Normal, 1: Practice
   char open_time[25];                    // Thời gian mở phòng
   char close_time[25];                   // Thời gian đóng phòng
 } Room;
@@ -149,7 +150,7 @@ Client *find_client(int conn_fd);
 Question get_question_by_room_and_order(int room_id, int question_order);
 
 char* generate_room_code();
-int create_room_in_db(int owner_id, bool is_public, int total_time, int num_questions, char *room_code, char *open_time, char *close_time);
+int create_room_in_db(int owner_id, bool is_public, int total_time, int num_questions, char *room_code, char *open_time, char *close_time, int type);
 int save_room_questions_to_db(int room_id, int *question_ids, int num_questions);
 int* get_random_question_ids_from_topics(char *topic_selection, int *total_count);
 Room get_room_from_db(int room_id);
@@ -165,6 +166,7 @@ int get_total_answered_questions(int session_id);
 int save_user_answer(int session_id, int question_id, char user_answer, int is_correct);
 int delete_user_answers(int session_id);
 int get_time_remaining(int session_id);
+int is_test_completed(int room_id, int user_id);
 
 
 int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE]);
@@ -345,13 +347,13 @@ char* generate_room_code()
     return code;
 }
 
-int create_room_in_db(int owner_id, bool is_public, int total_time, int num_questions, char *room_code, char *open_time, char *close_time)
+int create_room_in_db(int owner_id, bool is_public, int total_time, int num_questions, char *room_code, char *open_time, char *close_time, int type)
 {
     char query[1024];
     sprintf(query,
-        "INSERT INTO rooms (room_code, owner_id, is_public, total_time, number_of_questions, open_time, close_time) "
-        "VALUES ('%s', %d, %d, %d, %d, '%s', '%s')",
-        room_code, owner_id, is_public ? 1 : 0, total_time, num_questions, open_time, close_time);
+        "INSERT INTO rooms (room_code, owner_id, is_public, total_time, number_of_questions, open_time, close_time, type) "
+        "VALUES ('%s', %d, %d, %d, %d, '%s', '%s', %d)",
+        room_code, owner_id, is_public ? 1 : 0, total_time, num_questions, open_time, close_time, type);
     
     execute_query(query);
     return mysql_insert_id(conn);
@@ -435,7 +437,7 @@ Room get_room_from_db(int room_id)
     Room room;
     char query[512];
     
-    sprintf(query, "SELECT id, room_code, owner_id, is_public, total_time, number_of_questions, open_time, close_time "
+    sprintf(query, "SELECT id, room_code, owner_id, is_public, total_time, number_of_questions, open_time, close_time, type "
                    "FROM rooms WHERE id = %d", room_id);
     execute_query(query);
     res = mysql_store_result(conn);
@@ -450,6 +452,7 @@ Room get_room_from_db(int room_id)
         room.number_of_questions = atoi(row[5]);
         strncpy(room.open_time, row[6] ? row[6] : "", sizeof(room.open_time) - 1);
         strncpy(room.close_time, row[7] ? row[7] : "", sizeof(room.close_time) - 1);
+        room.type = row[8] ? atoi(row[8]) : 0;
     }
     else
     {
@@ -467,7 +470,7 @@ Room get_room_by_code(char *room_code)
     Room room;
     char query[512];
     
-    sprintf(query, "SELECT id, room_code, owner_id, is_public, total_time, number_of_questions, open_time, close_time "
+    sprintf(query, "SELECT id, room_code, owner_id, is_public, total_time, number_of_questions, open_time, close_time, type "
                    "FROM rooms WHERE room_code = '%s'", room_code);
     execute_query(query);
     res = mysql_store_result(conn);
@@ -482,6 +485,7 @@ Room get_room_by_code(char *room_code)
         room.number_of_questions = atoi(row[5]);
         strncpy(room.open_time, row[6] ? row[6] : "", sizeof(room.open_time) - 1);
         strncpy(room.close_time, row[7] ? row[7] : "", sizeof(room.close_time) - 1);
+        room.type = row[8] ? atoi(row[8]) : 0;
     }
     else
     {
@@ -591,9 +595,28 @@ int save_user_answer(int session_id, int question_order, char user_answer, int i
     return 1;
 }
 
+int is_test_completed(int room_id, int user_id)
+{
+    MYSQL_RES *res;
+    char query[256];
+    int completed = 0;
+    
+    sprintf(query, "SELECT id FROM completed_tests WHERE room_id = %d AND user_id = %d", room_id, user_id);
+    execute_query(query);
+    res = mysql_store_result(conn);
+    
+    if (res && mysql_num_rows(res) > 0)
+    {
+        completed = 1;
+    }
+    
+    if (res) mysql_free_result(res);
+    return completed;
+}
+
 int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
 {
-    // Protocol: is_public|total_time_minute|topic_selection|open_time|close_time
+    // Protocol: is_public|total_time_minute|topic_selection|open_time|close_time|type
     Message msg;
     char *saveptr;
     char *token_pub = strtok_r(msg_data, "|", &saveptr);
@@ -601,6 +624,7 @@ int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
     char *topic_selection = strtok_r(NULL, "|", &saveptr);
     char *open_time = strtok_r(NULL, "|", &saveptr);
     char *close_time = strtok_r(NULL, "|", &saveptr);
+    char *token_type = strtok_r(NULL, "|", &saveptr);
 
     if (!token_pub || !token_time || !topic_selection || !open_time || !close_time) {
         msg.type = NEW_ROOM_FAILED;
@@ -611,6 +635,7 @@ int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
 
     bool is_public = atoi(token_pub);
     int total_time = atoi(token_time) * 60;
+    int type = token_type ? atoi(token_type) : 0; // Default 0 (Normal)
 
     // Thay thế '_' ngược lại thành ' ' để MySQL hiểu đúng định dạng DATETIME
     for(int i = 0; open_time[i]; i++) if(open_time[i] == '_') open_time[i] = ' ';
@@ -629,6 +654,13 @@ int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
     
     int user_id = get_user_id_by_username(cli->login_account);
     
+    // Nếu là phòng Practice (type=1), xóa phòng Practice cũ của user này
+    if (type == 1) {
+        char del_query[256];
+        sprintf(del_query, "DELETE FROM rooms WHERE owner_id = %d AND type = 1", user_id);
+        execute_query(del_query);
+    }
+    
     int total_questions = 0;
     int *question_ids = get_random_question_ids_from_topics(topic_selection, &total_questions);
     
@@ -642,7 +674,7 @@ int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
     }
 
     char *room_code = generate_room_code();
-    int room_id = create_room_in_db(user_id, is_public, total_time, total_questions, room_code, open_time, close_time);
+    int room_id = create_room_in_db(user_id, is_public, total_time, total_questions, room_code, open_time, close_time, type);
     
     save_room_questions_to_db(room_id, question_ids, total_questions);
     free(question_ids);
@@ -653,7 +685,7 @@ int handle_new_room_request(int conn_fd, char msg_data[BUFF_SIZE])
     
     msg.type = NEW_ROOM_SUCCESS;
     sprintf(msg.data_type, "string");
-    sprintf(msg.value, "%d|%s", room_id, room_code);
+    sprintf(msg.value, "%d|%s|%d", room_id, room_code, total_questions);
     msg.length = strlen(msg.value);
     send(conn_fd, &msg, sizeof(msg), 0);
     return NEW_ROOM_SUCCESS;
@@ -745,9 +777,10 @@ int handle_list_room_request(int conn_fd)
         "END as calculated_status, NOW() "
         "FROM rooms r "
         "LEFT JOIN test_sessions ts ON r.id = ts.room_id AND ts.user_id = %d "
-        "WHERE r.is_public = 1 "
+        "WHERE (r.is_public = 1 "
         "OR r.owner_id = %d "
-        "OR ts.user_id IS NOT NULL "
+        "OR ts.user_id IS NOT NULL) "
+        "AND r.type = 0 "
         "GROUP BY r.id", 
         user_id, user_id);
     execute_query(query);
@@ -912,18 +945,17 @@ int handle_room_status_request(int conn_fd, char msg_data[BUFF_SIZE])
     for(int i=0; room.open_time[i]; i++) if(room.open_time[i]==' ') room.open_time[i]='_';
     for(int i=0; room.close_time[i]; i++) if(room.close_time[i]==' ') room.close_time[i]='_';
 
-    int isOwner = (room.owner_id == user_id) ? 1 : 0;
-    snprintf(msg.value, BUFF_SIZE,
-        "total_time:%d questions:%d isStoped:%d time_remain:%d code:%s public:%d owner:%d status:%d open:%s close:%s",
-        room.total_time, room.number_of_questions, isStoped, time_remain,
-        room.room_code, room.is_public ? 1 : 0, isOwner, current_status, room.open_time, room.close_time);
-    printf("[LOG]: Room status: %s\n", msg.value);
-    pthread_mutex_unlock(&mutex);
+    int status = current_status;
+    int completed = is_test_completed(requested_room, user_id);
+
+    // Parsing theo format Server mới:
+    // "total_time:%d questions:%d isStoped:%d time_remain:%d code:%s public:%d owner:%d status:%d open:%s close:%s completed:%d"
+    sprintf(msg.value, "total_time:%d questions:%d isStoped:%d time_remain:%d code:%s public:%d owner:%d status:%d open:%s close:%s completed:%d", 
+            room.total_time, room.number_of_questions, isStoped, time_remain, room.room_code, room.is_public, (room.owner_id == user_id), status, room.open_time, room.close_time, completed);
     
     msg.length = strlen(msg.value);
     send(conn_fd, &msg, sizeof(Message), 0);
-    
-    printf("[%d]: Room status requested\n", conn_fd);
+    pthread_mutex_unlock(&mutex);
     return ROOM_STATUS;
 }
 
@@ -1001,6 +1033,15 @@ int handle_test_request(int conn_fd, char msg_data[BUFF_SIZE],int isResume){
 
   int total_time = actual_time;
   int user_id = get_user_id_by_username(find_client(conn_fd)->login_account);
+  
+  // Chặn thi lại nếu là phòng Normal (type=0) và đã hoàn thành
+  if (room.type == 0 && is_test_completed(room_id, user_id)) {
+      msg.type = NEW_ROOM_FAILED; // Hoặc một type lỗi phù hợp
+      strcpy(msg.value, "Bạn đã hoàn thành bài thi này và không thể thi lại.");
+      send(conn_fd, &msg, sizeof(msg), 0);
+      return 0;
+  }
+
   create_test_session(room_id, user_id, total_time);
   if(!isResume){
     delete_user_answers(get_test_session(room_id, user_id));

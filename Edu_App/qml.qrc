@@ -16,6 +16,7 @@
         <file>ListTopics.qml</file>
         <file>TopicQuestions.qml</file>
         <file>CreateTopicPage.qml</file>
+        <file>CreatePracticePage.qml</file>
         <file>RoomStatisticsPage.qml</file>
         <file>UserHistoryPage.qml</file>
     </qresource>

@@ -191,21 +191,22 @@ Page {
                     stackView.replace("ResultPage.qml", {
                         "stackView": stackView,
                         "backEnd": backEnd,
+                        "room_id": room_id,
                         "totalQuestions": number_of_questions
                     })
                 }
             }
 
-            MenuButton {
-                text: "Tạm dừng"
-                width: 300
-                onClicked: {
-                    console.log("Action: Stop Test (Pause)")
-                    countDownTimer.stop()
-                    backEnd.stopTest(countDownTimer.time)
-                    stackView.pop()
-                }
-            }
+            // MenuButton {
+            //     text: "Tạm dừng"
+            //     width: 300
+            //     onClicked: {
+            //         console.log("Action: Stop Test (Pause)")
+            //         countDownTimer.stop()
+            //         backEnd.stopTest(countDownTimer.time)
+            //         stackView.pop()
+            //     }
+            // }
         }
     }
     Popup {
@@ -254,6 +255,7 @@ Page {
                     stackView.replace("ResultPage.qml", {
                         "stackView": stackView,
                         "backEnd": backEnd,
+                        "room_id": room_id,
                         "totalQuestions": number_of_questions
                     })
                 }

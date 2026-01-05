@@ -17,6 +17,7 @@ Page {
     property int isStoped: backEnd.room_detail.isStoped || 0
     property int isOwner: backEnd.room_detail.is_owner || 0
     property int roomStatus: backEnd.room_detail.status || 0
+    property int isCompleted: backEnd.room_detail.completed || 0
     property string openTime: backEnd.room_detail.open || ""
     property string closeTime: backEnd.room_detail.close || ""
 
@@ -36,6 +37,7 @@ Page {
             roomDetailPage.time_remain = detail.time_remain
             roomDetailPage.isOwner = detail.is_owner || 0
             roomDetailPage.roomStatus = detail.status || 0
+            roomDetailPage.isCompleted = detail.completed || 0
             roomDetailPage.openTime = detail.open || ""
             roomDetailPage.closeTime = detail.close || ""
             
@@ -178,29 +180,30 @@ Page {
             Layout.fillWidth: true
             spacing: 15
 
-            MenuButton {
-                Layout.fillWidth: true
-                text: "Tiếp tục thi"
-                visible: isStoped === 1 && roomStatus === 1
-                onClick: {
-                    backEnd.resume_test(room_id)
-                    stackView.push("ExamPage.qml", {
-                        "stackView": stackView,
-                        "room_id": room_id,
-                        "time_remain": time_remain,
-                        "total_time": total_time,
-                        "number_of_questions": number_of_questions,
-                        "backEnd": backEnd
-                    })
-                }
-            }
+            // MenuButton {
+            //     Layout.fillWidth: true
+            //     text: "Tiếp tục thi"
+            //     visible: isStoped === 1 && roomStatus === 1
+            //     onClick: {
+            //         backEnd.resume_test(room_id)
+            //         stackView.push("ExamPage.qml", {
+            //             "stackView": stackView,
+            //             "room_id": room_id,
+            //             "time_remain": time_remain,
+            //             "total_time": total_time,
+            //             "number_of_questions": number_of_questions,
+            //             "backEnd": backEnd
+            //         })
+            //     }
+            // }
 
             MenuButton {
                 Layout.fillWidth: true
-                text: isStoped === 1 ? "Thi lại từ đầu" : "Bắt đầu thi"
-                buttonColor: roomStatus === 1 ? "#6fda9c" : "#BDBDBD"
-                enabled: roomStatus === 1
+                text: isCompleted === 1 ? "Bạn đã hoàn thành bài thi" : (isStoped === 1 ? "Thi lại từ đầu" : "Bắt đầu thi")
+                buttonColor: (roomStatus === 1 && isCompleted === 0) ? "#6fda9c" : "#BDBDBD"
+                enabled: roomStatus === 1 && isCompleted === 0
                 onClick: {
+                    if (isCompleted === 1) return;
                     if (roomStatus !== 1) {
                         notifyErrPopup.popMessage = roomStatus === 0 ? "Phòng chưa đến giờ mở" : "Phòng đã đóng"
                         notifyErrPopup.open()
@@ -230,7 +233,7 @@ Page {
             // Nút xem thống kê (chỉ hiện với người tạo phòng)
             MenuButton {
                 Layout.fillWidth: true
-                text: "📊 Xem thống kê"
+                text: "Xem thống kê"
                 buttonColor: "#9C27B0"
                 visible: isOwner === 1
                 onClick: {

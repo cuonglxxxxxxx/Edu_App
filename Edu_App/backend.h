@@ -76,7 +76,7 @@ public:
     Q_INVOKABLE void signIn(QString username, QString password);
     Q_INVOKABLE void signUp(QString username, QString password);
     Q_INVOKABLE void logOut();
-    Q_INVOKABLE void new_room(QString isPublic, QString topicSelection, int total_time, QString openTime, QString closeTime);
+    Q_INVOKABLE void new_room(QString isPublic, QString topicSelection, int total_time, QString openTime, QString closeTime, int type = 0);
     Q_INVOKABLE void list_room();
     Q_INVOKABLE void joinRoomByCode(QString roomCode); // Hàm mới
     Q_INVOKABLE void list_topics();
