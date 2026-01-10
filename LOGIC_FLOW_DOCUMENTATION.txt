@@ -1,0 +1,890 @@
+================================================================================
+                    EDU_APP - LOGIC FLOW DOCUMENTATION
+                    Tổng hợp luồng xử lý từ Server đến Client
+================================================================================
+
+================================================================================
+1. CHẾ ĐỘ LUYỆN TẬP (PRACTICE MODE / TEST MODE)
+================================================================================
+
+1.1. TẠO PHÒNG THI
+------------------
+CLIENT (QML):
+  - File: CreateNewRoom.qml
+  - User chọn: topic, số câu hỏi, thời gian
+  - Gọi: backEnd.new_room(isPublic, topicSelection, total_time)
+
+CLIENT (C++):
+  - File: backend.cpp -> new_room()
+  - Tạo Message với type = NEW_ROOM
+  - Format: "is_public|total_time|topic_selection"
+    + is_public: 0 (private) hoặc 1 (public)
+    + total_time: thời gian tính bằng phút
+    + topic_selection: "topic_id:R:count" hoặc "topic_id:M:id1-id2-id3"
+      * R = Random (lấy ngẫu nhiên count câu)
+      * M = Manual (lấy các câu cụ thể theo ID)
+      * Nhiều topic: ngăn cách bằng dấu ","
+      * Ví dụ: "1:R:5,2:M:10-11-12" (topic 1 lấy 5 câu random, topic 2 lấy câu 10,11,12)
+  - Send message tới server
+
+SERVER (C):
+  - File: server.h -> handle_new_room_request()
+  
+  Bước 1: Parse request
+    - Tách is_public, total_time, topic_selection
+    - Kiểm tra authentication (user đã login chưa)
+    
+  Bước 2: Lấy câu hỏi
+    - Gọi get_random_question_ids_from_topics(topic_selection, &total_count)
+    - Parse topic_selection:
+      * Với "topic_id:R:count": Query random count câu từ topic_id
+        SQL: SELECT id FROM questions WHERE topic_id = X ORDER BY RAND() LIMIT count
+      * Với "topic_id:M:id1-id2-id3": Lấy các câu có ID cụ thể
+    - Lưu tất cả question IDs vào mảng
+    
+  Bước 3: Tạo phòng trong DB
+    - Generate room_code (8 ký tự ngẫu nhiên A-Z, 0-9)
+    - Gọi create_room_in_db(owner_id, is_public, total_time, total_questions, room_code)
+    - SQL: INSERT INTO rooms (room_code, owner_id, is_public, total_time, number_of_questions)
+           VALUES (room_code, owner_id, is_public, total_time, total_questions)
+    - Lấy room_id = mysql_insert_id()
+    
+  Bước 4: Lưu câu hỏi của phòng
+    - Gọi save_room_questions_to_db(room_id, question_ids[], total_questions)
+    - SQL: INSERT INTO room_questions (room_id, question_id, question_order)
+           VALUES (room_id, question_ids[i], i+1)
+    - question_order: thứ tự câu hỏi trong đề (1, 2, 3,...)
+    
+  Bước 5: Response
+    - msg.type = NEW_ROOM_SUCCESS
+    - msg.value = "room_id|room_code"
+    - Send về client
+
+CLIENT (C++):
+  - Nhận NEW_ROOM_SUCCESS
+  - Parse room_id và room_code
+  - Emit signal thành công
+
+CLIENT (QML):
+  - Chuyển sang RoomDetailPage với room_id
+
+
+1.2. VÀO PHÒNG THI
+------------------
+CLIENT (QML):
+  - File: MenuMain.qml hoặc ListRoom.qml
+  - User click "Join Room" hoặc chọn phòng từ danh sách
+  - Gọi: backEnd.joinRoomByCode(roomCode) hoặc backEnd.room_details(room_id)
+
+CLIENT (C++):
+  - File: backend.cpp -> joinRoomByCode() / room_details()
+  - joinRoomByCode(): Send JOIN_ROOM message với room_code
+  - room_details(): Send ROOM_STATUS message với room_id
+
+SERVER (C):
+  - File: server.h -> handle_join_room_request() / handle_room_status_request()
+  
+  JOIN_ROOM:
+    Bước 1: Tìm phòng theo code
+      - Gọi get_room_by_code(room_code)
+      - SQL: SELECT * FROM rooms WHERE room_code = 'XXX'
+      
+    Bước 2: Kiểm tra quyền (nếu cần)
+      - Public room: ai cũng vào được
+      - Private room: chỉ owner hoặc người đã được mời
+      
+    Bước 3: Response
+      - msg.type = JOIN_ROOM_SUCCESS
+      - msg.value = "room_id"
+      - Hoặc JOIN_ROOM_FAILED nếu lỗi
+  
+  ROOM_STATUS:
+    Bước 1: Lấy thông tin phòng
+      - get_room_from_db(room_id)
+      - SQL: SELECT * FROM rooms WHERE id = room_id
+      
+    Bước 2: Kiểm tra trạng thái thi
+      - get_test_session(room_id, user_id): Kiểm tra có session nào đang dở không
+      - SQL: SELECT id FROM test_sessions WHERE room_id = X AND user_id = Y
+      - Nếu có session:
+        * get_time_remaining(session_id): Lấy thời gian còn lại
+        * SQL: SELECT time_remaining FROM test_sessions WHERE id = session_id
+        * Nếu time_remaining > 0: isStoped = 1 (có thể tiếp tục)
+        * Nếu time_remaining <= 0: isStoped = 0 (đã xong, phải thi lại)
+      
+    Bước 3: Kiểm tra ownership
+      - isOwner = (room.owner_id == user_id) ? 1 : 0
+      
+    Bước 4: Response
+      - Format: "total_time:%d questions:%d isStoped:%d time_remain:%d code:%s public:%d owner:%d"
+      - Ví dụ: "total_time:600 questions:10 isStoped:0 time_remain:600 code:ABC12345 public:1 owner:1"
+
+CLIENT (C++):
+  - Parse response string
+  - Cập nhật room_detail với các thông tin trên
+  - Emit roomDetailChanged()
+
+CLIENT (QML):
+  - File: RoomDetailPage.qml
+  - Hiển thị thông tin phòng
+  - Nếu isOwner=1: Hiển thị nút "View Statistics"
+  - Nếu isStoped=1: Hiển thị nút "Continue Test"
+  - Luôn có nút "Start Test" (hoặc "Restart")
+
+
+1.3. BẮT ĐẦU THI
+----------------
+CLIENT (QML):
+  - File: RoomDetailPage.qml
+  - User click "Start Test"
+  - Gọi: backEnd.start_test(room_id)
+  - Push sang ExamPage.qml
+
+CLIENT (C++):
+  - File: backend.cpp -> start_test()
+  - Tạo Message với type = PLAY_ALONE
+  - msg.value = room_id
+  - Send message
+  - Tạo thread mới: pthread_create(&tid, NULL, thread_recv, NULL)
+    * Thread này lắng nghe và xử lý messages từ server
+
+SERVER (C):
+  - File: server.h -> thread_start() -> handle_test_request()
+  - Nhận PLAY_ALONE message
+  
+  Bước 1: Lấy thông tin phòng
+    - get_room_from_db(room_id)
+    - total_time = room.total_time
+    - number_of_questions = room.number_of_questions
+    
+  Bước 2: Tạo test session
+    - get_user_id_by_username(username): Lấy user_id
+    - create_test_session(room_id, user_id, total_time)
+    - SQL: INSERT INTO test_sessions (room_id, user_id, time_remaining)
+           VALUES (room_id, user_id, total_time)
+           ON DUPLICATE KEY UPDATE time_remaining=total_time, started_at=CURRENT_TIMESTAMP
+    - session_id = mysql_insert_id()
+    - delete_user_answers(session_id): Xóa câu trả lời cũ nếu thi lại
+    
+  Bước 3: Bắt đầu vòng lặp gửi câu hỏi
+    - ques_id = 0 (câu đầu tiên)
+    - Loop while(1):
+      
+      initQuestion:
+        a. Lấy câu hỏi
+          - get_question_by_room_and_order(room_id, ques_id + 1)
+          - SQL: SELECT q.* FROM questions q
+                 JOIN room_questions rq ON q.id = rq.question_id
+                 WHERE rq.room_id = X AND rq.question_order = Y
+          
+        b. Lấy câu trả lời cũ (nếu đã làm)
+          - get_user_answer_for_question(session_id, ques_id + 1)
+          - SQL: SELECT user_answer FROM user_answers
+                 WHERE session_id = X AND question_order = Y
+          
+        c. Gửi câu hỏi về client
+          - msg.type = QUESTION
+          - msg.value = "question_number|content|optionA|optionB|optionC|optionD|user_answer"
+          - Ví dụ: "1|What is 2+2?|2|3|4|5|"
+          - user_answer = "" nếu chưa trả lời, hoặc "A", "B", "C", "D"
+        
+      recvLabel:
+        d. Nhận phản hồi từ client
+          - recv(conn_fd, &msg, sizeof(msg), 0)
+          
+        e. Xử lý theo loại message:
+          
+          CHOICE_ANSWER: (User chọn đáp án)
+            - handle_do_test(msg, conn_fd, &question, ..., room_id)
+            - answer = toupper(msg.value[0])  // "A", "B", "C", hoặc "D"
+            - correct = question.correct
+            - is_correct = (answer == correct) ? 1 : 0
+            - save_user_answer(session_id, question_order, answer, is_correct)
+            - SQL: INSERT INTO user_answers (session_id, question_order, user_answer, is_correct)
+                   VALUES (session_id, ques_order, answer, is_correct)
+                   ON DUPLICATE KEY UPDATE user_answer=answer, is_correct=is_correct
+            - Continue loop (chờ client chuyển câu)
+          
+          CHOICE_QUESTION: (User chọn câu khác)
+            - chosen_question = atoi(msg.value)
+            - ques_id = chosen_question - 1
+            - goto initQuestion (gửi lại câu mới)
+          
+          STOP_TEST: (User tạm dừng)
+            - time_remaining = atoi(msg.value)
+            - update_test_session(session_id, time_remaining)
+            - SQL: UPDATE test_sessions SET time_remaining=X WHERE id=session_id
+            - msg.type = STOP_TEST (confirm)
+            - send(conn_fd, &msg, sizeof(msg), 0)
+            - return 0 (thoát vòng lặp)
+          
+          END: (User nộp bài)
+            - Tính điểm: get_point(session_id)
+            - SQL: SELECT SUM(is_correct) FROM user_answers WHERE session_id = X
+            - Lưu kết quả: save_completed_test(room_id, user_id, point, total_questions)
+            - SQL: INSERT INTO completed_tests (room_id, user_id, score, total_questions)
+                   VALUES (room_id, user_id, point, total_questions)
+            - Xóa câu trả lời: delete_user_answers(session_id)
+            - Đánh dấu xong: update_test_session(session_id, 0)
+            - Response:
+              * msg.type = END
+              * msg.value = "score"  // Ví dụ: "8"
+              * send(conn_fd, &msg, sizeof(msg), 0)
+            - return 0 (thoát vòng lặp)
+
+CLIENT (C++):
+  - File: backend.cpp -> thread_recv()
+  - Thread này liên tục recv() messages từ server
+  
+  Xử lý messages:
+    
+    QUESTION / CHANGE_QUESTION:
+      - Parse msg.value: "num|question|A|B|C|D|user_answer"
+      - BackEnd::instance->question = question_text
+      - BackEnd::instance->a = optionA
+      - BackEnd::instance->b = optionB
+      - BackEnd::instance->c = optionC
+      - BackEnd::instance->d = optionD
+      - BackEnd::instance->userAnswer = user_answer
+      - Emit signals: questionChanged(), aChanged(), bChanged(), ...
+    
+    END:
+      - Parse msg.value để lấy score
+      - BackEnd::instance->point = score
+      - Emit pointChanged()
+      - Update room_detail: isStoped = 0
+      - Emit roomDetailChanged()
+    
+    STOP_TEST:
+      - Update room_detail: isStoped = 1
+      - Emit roomDetailChanged()
+
+CLIENT (QML):
+  - File: ExamPage.qml
+  
+  Connections với backEnd:
+    onQuestionChanged(): Cập nhật hiển thị câu hỏi
+    onAChanged(), onBChanged(), ...: Cập nhật các đáp án
+    onUserAnswerChanged(): Highlight đáp án đã chọn trước đó
+  
+  User interactions:
+    - Click Answer Button:
+      * chosenAnswer = "A" / "B" / "C" / "D"
+      * Click "Submit Answer": backEnd.choiceAnswer(chosenAnswer)
+        -> Send CHOICE_ANSWER message tới server
+    
+    - Click câu hỏi khác trong grid:
+      * selectedIndex = index + 1
+      * backEnd.choiceQuestion(selectedIndex)
+        -> Send CHOICE_QUESTION message tới server
+    
+    - Click "End Test":
+      * countDownTimer.stop()
+      * backEnd.endTest()
+        -> Send END message tới server
+      * stackView.replace("ResultPage.qml")
+    
+    - Click "Stop Test":
+      * countDownTimer.stop()
+      * backEnd.stopTest(timeRemaining)
+        -> Send STOP_TEST message tới server
+      * stackView.pop()
+
+
+1.4. HIỂN THỊ KẾT QUẢ
+---------------------
+CLIENT (QML):
+  - File: ResultPage.qml
+  - Nhận: backEnd, totalQuestions từ ExamPage
+  
+  Hiển thị:
+    - "Điểm đạt được: " + backEnd.point + " / " + totalQuestions
+    - Ví dụ: "Điểm đạt được: 8 / 10"
+  
+  Action:
+    - Click "Menu": stackView.pop() (quay về RoomDetailPage)
+
+
+================================================================================
+2. PHÂN LOẠI CÂU HỎI THEO ĐỘ KHÓ VÀ LỰA CHỌN THIẾT LẬP
+================================================================================
+
+2.1. CẤU TRÚC DATABASE
+----------------------
+Table: topics
+  - id: INT PRIMARY KEY
+  - name: VARCHAR(100)  // Tên chủ đề
+  - owner_id: INT       // Người tạo
+  - is_public: TINYINT  // 0=private, 1=public
+
+Table: questions
+  - id: INT PRIMARY KEY
+  - topic_id: INT       // Thuộc chủ đề nào
+  - content: TEXT       // Nội dung câu hỏi
+  - optionA, optionB, optionC, optionD: VARCHAR(255)
+  - correct: CHAR(1)    // 'A', 'B', 'C', hoặc 'D'
+  
+  NOTE: Hiện tại CHƯA có field "difficulty" (độ khó)
+        Để thêm độ khó, cần:
+        1. Thêm column: ALTER TABLE questions ADD COLUMN difficulty TINYINT DEFAULT 1;
+           (1=Easy, 2=Medium, 3=Hard)
+        2. Update UI để cho phép chọn độ khó khi tạo câu hỏi
+        3. Update logic chọn câu random theo độ khó
+
+2.2. TẠO TOPIC VÀ CÂU HỎI
+-------------------------
+CLIENT (QML):
+  - File: CreateTopicPage.qml
+  - User nhập: topic name, is_public, các câu hỏi
+  - Gọi: backEnd.create_topic_with_questions(name, isPublic, questionsStr)
+  
+  questionsStr format:
+    - Mỗi câu hỏi: "content|A|B|C|D|correct"
+    - Ngăn cách bằng "###"
+    - Ví dụ: "2+2=?|2|3|4|5|C###3+3=?|5|6|7|8|B"
+
+CLIENT (C++):
+  - File: backend.cpp -> create_topic_with_questions()
+  
+  Bước 1: Tạo topic
+    - Send CREATE_TOPIC message
+    - msg.value = "name|isPublic"
+    - Nhận response với new_topic_id
+  
+  Bước 2: Thêm từng câu hỏi
+    - Split questionsStr thành từng câu
+    - Với mỗi câu: add_question(topic_id, content, A, B, C, D, correct)
+    - Send ADD_QUESTION message
+    - msg.value = "topic_id|content|A|B|C|D|correct"
+
+SERVER (C):
+  - File: server.h -> handle_create_topic_request()
+  
+  CREATE_TOPIC:
+    - Parse: name, is_public
+    - get_user_id_by_username(username)
+    - SQL: INSERT INTO topics (name, owner_id, is_public)
+           VALUES (name, user_id, is_public)
+    - new_topic_id = mysql_insert_id()
+    - Response: msg.value = new_topic_id
+  
+  ADD_QUESTION:
+    - Parse: topic_id, content, optionA, B, C, D, correct
+    - Kiểm tra ownership (chỉ owner mới thêm được câu)
+    - SQL: SELECT id FROM topics WHERE id=topic_id AND owner_id=user_id
+    - Nếu OK:
+      * SQL: INSERT INTO questions (topic_id, content, optionA, optionB, optionC, optionD, correct)
+             VALUES (topic_id, content, A, B, C, D, correct)
+      * Response: ADD_QUESTION_SUCCESS
+    - Nếu không:
+      * Response: ADD_QUESTION_FAILED "NOT_OWNER"
+
+
+2.3. LỰA CHỌN CÂU HỎI KHI TẠO PHÒNG
+------------------------------------
+CLIENT (QML):
+  - File: CreateNewRoom.qml
+  - User chọn topics và câu hỏi
+  
+  Topic Selection Format:
+    - Random mode: "topic_id:R:count"
+      * Ví dụ: "1:R:5" = Lấy 5 câu ngẫu nhiên từ topic 1
+    
+    - Manual mode: "topic_id:M:id1-id2-id3"
+      * Ví dụ: "2:M:10-11-12" = Lấy câu 10, 11, 12 từ topic 2
+    
+    - Multiple topics: Ngăn cách bằng ","
+      * Ví dụ: "1:R:3,2:M:5-6,3:R:2"
+        = Topic 1 random 3 câu, Topic 2 lấy câu 5,6, Topic 3 random 2 câu
+
+SERVER (C):
+  - File: server.h -> get_random_question_ids_from_topics()
+  
+  Parse logic:
+    - Split topic_selection bằng ","
+    - Với mỗi token:
+      * Parse: topic_id, type, data
+      * Nếu type == 'R':
+        - count = atoi(data)
+        - SQL: SELECT id FROM questions WHERE topic_id = X ORDER BY RAND() LIMIT count
+      * Nếu type == 'M':
+        - Split data bằng "-"
+        - Lấy từng question_id
+    - Lưu tất cả IDs vào mảng all_ids[]
+    - Return all_ids và total_count
+
+
+================================================================================
+3. LƯU TRỮ THÔNG TIN CÁC BÀI THI
+================================================================================
+
+3.1. CẤU TRÚC DATABASE
+----------------------
+Table: test_sessions (Session thi - có thể chưa hoàn thành)
+  - id: INT PRIMARY KEY
+  - room_id: INT
+  - user_id: INT
+  - time_remaining: INT       // Thời gian còn lại (giây)
+  - started_at: TIMESTAMP
+  - UNIQUE(room_id, user_id)  // Mỗi user chỉ có 1 session/room
+
+Table: user_answers (Câu trả lời trong session)
+  - id: INT PRIMARY KEY
+  - session_id: INT
+  - question_order: INT       // Thứ tự câu trong đề (1, 2, 3,...)
+  - user_answer: CHAR(1)      // 'A', 'B', 'C', hoặc 'D'
+  - is_correct: TINYINT       // 0=sai, 1=đúng
+  - answered_at: TIMESTAMP
+  - UNIQUE(session_id, question_order)
+
+Table: completed_tests (Bài thi đã hoàn thành)
+  - id: INT PRIMARY KEY
+  - room_id: INT
+  - user_id: INT
+  - score: INT                // Số câu đúng
+  - total_questions: INT      // Tổng số câu
+  - completed_at: TIMESTAMP
+
+
+3.2. LUỒNG LƯU TRỮ
+------------------
+KHI BẮT ĐẦU THI:
+  1. create_test_session(room_id, user_id, total_time)
+     - Tạo hoặc update session với time_remaining = total_time
+  
+  2. delete_user_answers(session_id)
+     - Xóa tất cả câu trả lời cũ nếu thi lại
+
+KHI TRẢ LỜI CÂU HỎI:
+  - save_user_answer(session_id, question_order, user_answer, is_correct)
+  - INSERT hoặc UPDATE vào user_answers
+  - Lưu ngay lập tức, không đợi nộp bài
+
+KHI TẠM DỪNG (STOP):
+  - update_test_session(session_id, time_remaining)
+  - Lưu thời gian còn lại
+  - GIỮ NGUYÊN user_answers (để có thể resume)
+
+KHI TIẾP TỤC (RESUME):
+  - Không xóa user_answers
+  - get_user_answer_for_question() để hiển thị câu đã trả lời
+  - Tiếp tục từ câu hỏi hiện tại
+
+KHI NỘP BÀI (END):
+  1. get_point(session_id)
+     - Tính tổng số câu đúng từ user_answers
+  
+  2. save_completed_test(room_id, user_id, score, total_questions)
+     - Lưu kết quả vào completed_tests
+  
+  3. delete_user_answers(session_id)
+     - Xóa câu trả lời (đã lưu kết quả rồi)
+  
+  4. update_test_session(session_id, 0)
+     - Set time_remaining = 0 để đánh dấu đã xong
+
+
+================================================================================
+4. THỐNG KÊ BẰNG ĐỒ THỊ
+================================================================================
+
+4.1. THỐNG KÊ CHO NGƯỜI TẠO PHÒNG (ROOM STATISTICS)
+---------------------------------------------------
+CLIENT (QML):
+  - File: RoomDetailPage.qml
+  - Nút "View Statistics" chỉ hiện khi isOwner = 1
+  - Click: Push sang RoomStatisticsPage.qml
+
+CLIENT (C++):
+  - File: backend.cpp -> getRoomStatisticsData(roomId)
+  - Send GET_ROOM_STATISTICS message
+  - msg.value = room_id
+
+SERVER (C):
+  - File: server.h -> handle_room_statistics_request()
+  
+  Bước 1: Kiểm tra quyền
+    - get_room_from_db(room_id)
+    - Nếu room.owner_id != user_id:
+      * Response: "NOT_OWNER"
+      * return
+  
+  Bước 2: Lấy dữ liệu
+    - SQL: SELECT ct.id, u.username, ct.score, ct.total_questions, ct.completed_at
+           FROM completed_tests ct
+           JOIN users u ON ct.user_id = u.id
+           WHERE ct.room_id = X
+           ORDER BY ct.completed_at DESC
+  
+  Bước 3: Response
+    - msg.type = GET_ROOM_STATISTICS
+    - msg.value format:
+      * Dòng đầu: "total_records\n"
+      * Các dòng tiếp: "id|username|score|total|completed_at\n"
+      * Ví dụ:
+        "3\n
+         1|john|8|10|2026-01-07 10:30:00\n
+         2|mary|9|10|2026-01-07 11:00:00\n
+         3|john|7|10|2026-01-07 12:00:00\n"
+
+CLIENT (C++):
+  - Parse response
+  - Tạo room_statistics: QVariantList
+  - Mỗi record là QVariantMap với keys: id, username, score, total, completed_at
+  - Emit roomStatisticsChanged()
+
+CLIENT (QML):
+  - File: RoomStatisticsPage.qml
+  
+  Hiển thị:
+    1. Summary Statistics:
+       - Tổng số lượt thi: backEnd.room_statistics.length
+       - Điểm trung bình: avg(score/total)
+       - Điểm cao nhất: max(score/total)
+    
+    2. Score Distribution Chart (Biểu đồ phân bố):
+       - 10 cột từ 0-10%, 10-20%, ..., 90-100%
+       - Mỗi cột cao tỷ lệ với số người trong khoảng đó
+       - Màu sắc:
+         * < 50%: Đỏ (#F44336)
+         * 50-70%: Cam (#FF9800)
+         * >= 70%: Xanh lá (#4CAF50)
+    
+    3. Detailed Results Table:
+       - ListView với model = backEnd.room_statistics
+       - Columns: #, User, Score, Rate, Time
+       - Mỗi row hiển thị:
+         * Số thứ tự
+         * Tên user
+         * Điểm: "score / total"
+         * Tỉ lệ: "XX%" với màu nền tùy kết quả
+         * Thời gian hoàn thành
+
+
+4.2. THỐNG KÊ CHO NGƯỜI DÙNG (USER HISTORY)
+-------------------------------------------
+CLIENT (QML):
+  - File: MenuMain.qml
+  - Nút "📊 Test History" trong menu chính
+  - Click: Push sang UserHistoryPage.qml
+
+CLIENT (C++):
+  - File: backend.cpp -> getUserHistoryData()
+  - Send GET_USER_HISTORY message
+  - msg.value = "" (không cần tham số, lấy theo user hiện tại)
+
+SERVER (C):
+  - File: server.h -> handle_user_history_request()
+  
+  Bước 1: Lấy user_id
+    - get_user_id_by_username(cli->login_account)
+  
+  Bước 2: Query lịch sử
+    - SQL: SELECT ct.id, r.room_code, ct.score, ct.total_questions, ct.completed_at
+           FROM completed_tests ct
+           JOIN rooms r ON ct.room_id = r.id
+           WHERE ct.user_id = X
+           ORDER BY ct.completed_at DESC
+  
+  Bước 3: Response
+    - msg.type = GET_USER_HISTORY
+    - msg.value format tương tự GET_ROOM_STATISTICS:
+      * "total_records\n"
+      * "id|room_code|score|total|completed_at\n"
+
+CLIENT (C++):
+  - Parse response
+  - Tạo user_history: QVariantList
+  - Mỗi record: QVariantMap{id, room_code, score, total, completed_at}
+  - Emit userHistoryChanged()
+
+CLIENT (QML):
+  - File: UserHistoryPage.qml
+  
+  Hiển thị:
+    1. Summary Statistics:
+       - Tổng số bài đã thi: backEnd.user_history.length
+       - Điểm trung bình: avg(score/total) của tất cả bài
+       - Điểm cao nhất: max(score/total)
+       - Tỉ lệ đạt (>=50%): count(score/total >= 50%) / total
+    
+    2. Recent Progress Chart:
+       - Bar chart 10 bài gần nhất
+       - Mỗi bar cao tương ứng với % điểm
+       - Màu tương tự: đỏ/cam/xanh theo điểm
+       - Tooltip hiển thị room_code và score/total
+    
+    3. Test List Table:
+       - ListView với model = backEnd.user_history
+       - Columns: #, Room Code, Score, Rate, Time
+       - Room Code hiển thị trong badge màu xanh
+       - Rate hiển thị dạng badge tròn với màu tương ứng
+
+
+================================================================================
+5. TỔNG KẾT LUỒNG DỮ LIỆU
+================================================================================
+
+5.1. MESSAGE TYPES (Định nghĩa trong client.h và server.h)
+-----------------------------------------------------------
+Quản lý phòng:
+  - NEW_ROOM, NEW_ROOM_SUCCESS, NEW_ROOM_FAILED
+  - LIST_ROOM
+  - JOIN_ROOM, JOIN_ROOM_SUCCESS, JOIN_ROOM_FAILED
+  - ROOM_STATUS
+
+Quản lý bài thi:
+  - PLAY_ALONE (Bắt đầu thi)
+  - RESUME_TEST (Tiếp tục thi)
+  - QUESTION (Server gửi câu hỏi)
+  - CHOICE_QUESTION (Client chọn câu khác)
+  - CHOICE_ANSWER (Client trả lời)
+  - CHANGE_QUESTION (Server gửi câu khác)
+  - STOP_TEST (Tạm dừng)
+  - END (Nộp bài)
+  - OVER_TIME (Hết giờ)
+
+Quản lý topic/question:
+  - LIST_TOPICS, LIST_QUESTIONS
+  - CREATE_TOPIC, CREATE_TOPIC_SUCCESS, CREATE_TOPIC_FAILED
+  - ADD_QUESTION, ADD_QUESTION_SUCCESS, ADD_QUESTION_FAILED
+  - EDIT_TOPIC, DELETE_TOPIC
+  - EDIT_QUESTION, DELETE_QUESTION
+
+Thống kê:
+  - GET_ROOM_STATISTICS
+  - GET_USER_HISTORY
+
+
+5.2. CẤU TRÚC MESSAGE (Định nghĩa trong client.h và server.h)
+--------------------------------------------------------------
+typedef struct _message {
+    enum msg_type type;     // Loại message
+    char data_type[25];     // "string", "int", "none"
+    int length;             // Độ dài của value
+    char value[BUFF_SIZE];  // Dữ liệu (BUFF_SIZE = 1024)
+} Message;
+
+
+5.3. CLIENT BACKEND STRUCTURE
+------------------------------
+File: backend.h, backend.cpp
+
+Properties (Q_PROPERTY):
+  - user_name: QString
+  - room_list: QVariantList
+  - topic_list: QVariantList
+  - question_list: QVariantList
+  - room_statistics: QVariantList
+  - user_history: QVariantList
+  - room_detail: QVariant
+  - question, a, b, c, d: QString (Câu hỏi hiện tại)
+  - userAnswer: QString
+  - point: QString
+  - number_of_questions: QString
+
+Key Methods (Q_INVOKABLE):
+  - connectToServer()
+  - signIn(), signUp(), logOut()
+  - new_room(), list_room(), joinRoomByCode()
+  - room_details()
+  - start_test(), resume_test(), endTest(), stopTest()
+  - choiceAnswer(), choiceQuestion()
+  - list_topics(), create_topic(), add_question()
+  - getRoomStatisticsData(), getUserHistoryData()
+
+Signals:
+  - connectSuccess, connectFail
+  - loginSuccess, loggedIn, wrongPassword, etc.
+  - roomListChanged, topicListChanged
+  - roomDetailChanged, questionChanged
+  - roomStatisticsChanged, userHistoryChanged
+  - pointChanged
+
+Thread Communication:
+  - thread_recv(): Background thread lắng nghe messages từ server
+  - Cập nhật BackEnd::instance properties
+  - Emit signals để QML update UI
+
+
+5.4. SERVER THREAD MODEL
+-------------------------
+Main thread:
+  - Lắng nghe connections (accept)
+  - Tạo thread mới cho mỗi client: thread_start()
+
+Client thread (thread_start):
+  - Nhận messages từ client
+  - Routing theo msg.type
+  - Gọi handlers tương ứng
+  - Gửi response
+
+Test thread (handle_test_request):
+  - Vòng lặp gửi câu hỏi
+  - Nhận và xử lý câu trả lời
+  - Lưu trữ kết quả vào DB
+  - Exit khi END/STOP
+
+
+5.5. SYNCHRONIZATION
+--------------------
+pthread_mutex_t mutex: Bảo vệ DB queries và shared data
+
+Client list management:
+  - head_client: Linked list các client đang kết nối
+  - add_client(), delete_client(), find_client()
+
+Database connection:
+  - Global: MYSQL *conn
+  - Shared giữa các threads
+  - Protected by mutex khi query
+
+
+================================================================================
+6. VÍ DỤ LUỒNG HOÀN CHỈNH
+================================================================================
+
+Scenario: User tạo phòng, làm bài, xem kết quả và thống kê
+
+1. User đăng nhập
+   QML: LoginPage -> backEnd.signIn(user, pass)
+   C++: Send LOGIN message
+   Server: Verify credentials, response LOGIN_SUCCESS
+   C++: Emit loginSuccess
+   QML: Push to MenuMain
+
+2. User tạo topic với 5 câu hỏi
+   QML: CreateTopicPage -> backEnd.create_topic_with_questions(name, public, questions)
+   C++: Send CREATE_TOPIC -> nhận topic_id -> Send 5x ADD_QUESTION
+   Server: Insert topic, insert 5 questions
+   QML: Back to ListTopics
+
+3. User tạo phòng thi với 3 câu random
+   QML: CreateNewRoom -> backEnd.new_room("1", "1:R:3", 10)
+   C++: Send NEW_ROOM "1|600|1:R:3"
+   Server: 
+     - Random 3 questions từ topic 1
+     - Create room với room_code "ABC12345"
+     - Save room_questions
+     - Response: "room_id|ABC12345"
+   QML: Push to RoomDetailPage
+
+4. User bắt đầu thi
+   QML: RoomDetailPage -> backEnd.start_test(room_id)
+   C++: Send PLAY_ALONE, tạo thread_recv
+   Server: handle_test_request()
+     - Create test_session
+     - Loop gửi 3 câu hỏi
+   
+   For câu 1:
+     Server: Send QUESTION "1|2+2=?|2|3|4|5|"
+     C++: thread_recv parse, emit questionChanged
+     QML: Hiển thị câu hỏi và 4 đáp án
+     User: Click "C", click "Submit"
+     QML: backEnd.choiceAnswer("C")
+     C++: Send CHOICE_ANSWER "C"
+     Server: Save answer, wait for next action
+     
+     User: Click câu 2
+     QML: backEnd.choiceQuestion("2")
+     C++: Send CHOICE_QUESTION "2"
+     Server: Send QUESTION "2|3+3=?|5|6|7|8|"
+     ... (tương tự)
+   
+   After câu 3:
+     User: Click "End Test"
+     QML: backEnd.endTest()
+     C++: Send END
+     Server:
+       - Calculate: point = 2 (2 câu đúng)
+       - save_completed_test(room_id, user_id, 2, 3)
+       - Send END "2"
+     C++: thread_recv parse, BackEnd::instance->point = "2"
+     QML: Replace to ResultPage
+     ResultPage: Hiển thị "Điểm: 2 / 3"
+
+5. User xem lịch sử
+   QML: MenuMain -> "Test History"
+   QML: Push UserHistoryPage -> backEnd.getUserHistoryData()
+   C++: Send GET_USER_HISTORY
+   Server: Query completed_tests cho user này
+     - Response: "1\n1|ABC12345|2|3|2026-01-07 10:00:00\n"
+   C++: Parse, user_history = [{id:1, room_code:"ABC12345", score:2, total:3, ...}]
+   QML: Hiển thị:
+     - "Tests Taken: 1"
+     - "Average: 67%"
+     - Bar chart với 1 bar (67%)
+     - Table với 1 row
+
+6. User (là owner) xem thống kê phòng
+   QML: RoomDetailPage -> "View Statistics"
+   QML: Push RoomStatisticsPage -> backEnd.getRoomStatisticsData(room_id)
+   C++: Send GET_ROOM_STATISTICS room_id
+   Server: Query completed_tests cho room_id này
+     - Kiểm tra ownership
+     - Response: "2\n1|john|2|3|...\n2|mary|3|3|...\n"
+   C++: Parse, room_statistics = [{...}, {...}]
+   QML: Hiển thị:
+     - "Tests Taken: 2"
+     - "Average: 83%"
+     - Distribution chart
+     - Table với 2 rows
+
+
+================================================================================
+7. XỬ LÝ LỖI VÀ EDGE CASES
+================================================================================
+
+7.1. Mất kết nối
+  - Server: recv() return <= 0 -> close connection, delete_client
+  - Client: Reconnect mechanism (chưa implement đầy đủ)
+
+7.2. Timeout
+  - OVER_TIME message (chưa implement đầy đủ)
+  - Cần thêm timer check time_remaining
+
+7.3. Session conflict
+  - UNIQUE constraint trong test_sessions
+  - ON DUPLICATE KEY UPDATE để handle thi lại
+
+7.4. Race condition
+  - pthread_mutex_t bảo vệ DB queries
+  - Instance null check trong thread_recv
+
+7.5. Data validation
+  - Server check ownership trước khi cho phép thao tác
+  - Client validate input (room code format, etc.)
+
+
+================================================================================
+8. HƯỚNG MỞ RỘNG
+================================================================================
+
+8.1. Thêm độ khó cho câu hỏi
+  - ALTER TABLE questions ADD difficulty TINYINT
+  - Update UI tạo câu hỏi
+  - Update logic chọn câu: "topic_id:R:count:difficulty"
+
+8.2. Real-time leaderboard
+  - WebSocket hoặc polling
+  - Broadcast scores khi có người nộp bài
+
+8.3. Review answers
+  - Không delete_user_answers sau khi END
+  - Thêm UI xem lại câu trả lời
+  - Highlight đúng/sai
+
+8.4. Timer synchronization
+  - Server track exact time
+  - Periodic sync với client
+  - Auto submit khi hết giờ
+
+8.5. Multi-room support
+  - User có thể tham gia nhiều phòng
+  - List active sessions
+  - Switch between sessions
+
+
+================================================================================
+END OF DOCUMENTATION
+================================================================================
