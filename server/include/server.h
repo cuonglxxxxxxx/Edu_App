@@ -403,25 +403,12 @@ int* get_random_question_ids_from_topics(char *topic_selection, int *total_count
                 }
                 mysql_free_result(res);
             } else if (type == 'M') {
-                char *saveptr2; // Cho vòng lặp trong (-)
+                char *saveptr2;
                 char *id_token = strtok_r(data, "-", &saveptr2);
                 while (id_token != NULL && *total_count < MAX_QUESTION) {
                     all_ids[(*total_count)++] = atoi(id_token);
                     id_token = strtok_r(NULL, "-", &saveptr2);
                 }
-            }
-        } 
-        else {
-            // Fallback cũ: ID:Count
-            int count;
-            if (sscanf(token, "%d:%d", &topic_id, &count) == 2) {
-                sprintf(query, "SELECT id FROM questions WHERE topic_id = %d ORDER BY RAND() LIMIT %d", topic_id, count);
-                execute_query(query);
-                res = mysql_store_result(conn);
-                while ((row = mysql_fetch_row(res)) != NULL && *total_count < MAX_QUESTION) {
-                    all_ids[(*total_count)++] = atoi(row[0]);
-                }
-                mysql_free_result(res);
             }
         }
         token = strtok_r(NULL, ",", &saveptr1);
@@ -708,7 +695,6 @@ int handle_join_room_request(int conn_fd, char msg_data[BUFF_SIZE])
     
     pthread_mutex_lock(&mutex);
     
-    int user_id = get_user_id_by_username(cli->login_account);
     Room room = get_room_by_code(room_code);
     
     if (room.db_room_id == 0)
@@ -719,19 +705,7 @@ int handle_join_room_request(int conn_fd, char msg_data[BUFF_SIZE])
         send(conn_fd, &msg, sizeof(msg), 0);
         return JOIN_ROOM_FAILED;
     }
-    
-    // Bỏ qua kiểm tra quyền sở hữu/public vì người dùng đã có Code
-    /*
-    if (!can_user_join_room(room.db_room_id, user_id))
-    {
-        pthread_mutex_unlock(&mutex);
-        msg.type = JOIN_ROOM_FAILED;
-        strcpy(msg.value, "NO_PERMISSION");
-        send(conn_fd, &msg, sizeof(msg), 0);
-        return JOIN_ROOM_FAILED;
-    }
-    */
-    
+        
     cli->room_id = room.db_room_id;
     pthread_mutex_unlock(&mutex);
     
@@ -916,8 +890,6 @@ int handle_room_status_request(int conn_fd, char msg_data[BUFF_SIZE])
     }else{
       time_remain = room.total_time;
       
-      // Logic mới: Kiểm tra nếu chưa thi nhưng sắp đến giờ đóng cửa
-      // Tính thời gian từ NOW() đến close_time
       char query_time[256];
       sprintf(query_time, "SELECT TIMESTAMPDIFF(SECOND, NOW(), close_time) FROM rooms WHERE id=%d", requested_room);
       execute_query(query_time);
@@ -927,7 +899,6 @@ int handle_room_status_request(int conn_fd, char msg_data[BUFF_SIZE])
           if (row && row[0]) {
               int seconds_to_close = atoi(row[0]);
               printf("[DEBUG RoomStatus] ID: %d, Total: %d, SecsToClose: %d\n", requested_room, time_remain, seconds_to_close);
-              // Nếu thời gian đóng cửa < thời gian quy định -> Cập nhật time_remain
               if (seconds_to_close < time_remain && seconds_to_close > 0) {
                   time_remain = seconds_to_close;
               }
@@ -935,21 +906,13 @@ int handle_room_status_request(int conn_fd, char msg_data[BUFF_SIZE])
           mysql_free_result(res);
       }
     }
-    
-    // Nếu đang thi mà phòng bị đóng (quá close_time), time_remain phải bị giới hạn
-    if (current_status == 1) {
-        // Có thể tính toán chính xác hơn time_remain nếu muốn
-    }
-    
-    // Format lại chuỗi thời gian (Space -> Underscore)
+   
     for(int i=0; room.open_time[i]; i++) if(room.open_time[i]==' ') room.open_time[i]='_';
     for(int i=0; room.close_time[i]; i++) if(room.close_time[i]==' ') room.close_time[i]='_';
 
     int status = current_status;
     int completed = is_test_completed(requested_room, user_id);
 
-    // Parsing theo format Server mới:
-    // "total_time:%d questions:%d isStoped:%d time_remain:%d code:%s public:%d owner:%d status:%d open:%s close:%s completed:%d"
     sprintf(msg.value, "total_time:%d questions:%d isStoped:%d time_remain:%d code:%s public:%d owner:%d status:%d open:%s close:%s completed:%d", 
             room.total_time, room.number_of_questions, isStoped, time_remain, room.room_code, room.is_public, (room.owner_id == user_id), status, room.open_time, room.close_time, completed);
     
@@ -1085,10 +1048,6 @@ recvLabel:
       re = handle_do_test(msg, conn_fd, &questions, ques_id, number_of_questions, session_id, ques_id + 1, room_id);
       if(re == 0) continue;
       return 0;
-    case CHANGE_QUESTION:
-      handle_do_test(msg, conn_fd, &questions, ques_id, number_of_questions, session_id, ques_id + 1, room_id);
-      ques_id--;
-      goto initQuestion;
     case CHOICE_QUESTION:
       {
         int chosen_question = atoi(msg.value);
