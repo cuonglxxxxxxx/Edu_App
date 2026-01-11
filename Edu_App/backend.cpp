@@ -34,7 +34,6 @@ void *thread_recv(void *arg)
         {
             switch (msg.type)
             {
-            case CHANGE_QUESTION:
             case QUESTION:
                 printf("[LOG]:msg.value=%s\n", msg.value);
                 char *saveptr; // Con trỏ lưu trạng thái cho strtok_r
