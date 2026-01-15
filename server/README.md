@@ -10,4 +10,4 @@ make
 # ./server <server port>
 ./server 8080
 ```
--If port is in use, change port.
+- If port is in use, change port.
