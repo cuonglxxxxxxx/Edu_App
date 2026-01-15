@@ -1,4 +1,6 @@
 # Server
+##  DataBase
+- Run script ./db.sql
 ## Build & Run Command
 ```
 #build
